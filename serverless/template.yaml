@@ -82,6 +82,10 @@ Resources:
                         - IsStaging
                         - "https://staging--andreadiotalleviart.netlify.app/auth/callback"
                         - "http://localhost:4321/auth/callback"
+                - !If
+                    - IsStaging
+                    - "https://cursor-admin-order-fulfilment-863a--andreadiotalleviart.netlify.app/auth/callback"
+                    - !Ref AWS::NoValue
             LogoutURLs:
                 - !If
                     - IsProduction
@@ -90,6 +94,10 @@ Resources:
                         - IsStaging
                         - "https://staging--andreadiotalleviart.netlify.app"
                         - "http://localhost:4321"
+                - !If
+                    - IsStaging
+                    - "https://cursor-admin-order-fulfilment-863a--andreadiotalleviart.netlify.app"
+                    - !Ref AWS::NoValue
             AccessTokenValidity: 1
             IdTokenValidity: 1
             RefreshTokenValidity: 1
