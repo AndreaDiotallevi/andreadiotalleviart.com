@@ -8,9 +8,10 @@ interface Props {
     hideFooter?: boolean
     newsletter?: boolean
     isHomePage?: boolean
+    fullScreen?: boolean
 }
 
-const { darkTheme, hideFooter, newsletter, isHomePage } = Astro.props
+const { darkTheme, hideFooter, newsletter, isHomePage, fullScreen } = Astro.props
 
 // Determine current locale from path for SSR hrefs
 const pathParts = Astro.url.pathname.split("/").filter(Boolean)
@@ -42,10 +43,10 @@ const footerLinks = [
 ---
 
 <div
-    class={`flex flex-col min-h-[100dvh] ${darkTheme ? "bg-[#38444c] text-white" : "bg-white text-gray-800"}`}
+    class={`flex flex-col ${fullScreen ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"} ${darkTheme ? "bg-[#38444c] text-white" : "bg-white text-gray-800"}`}
 >
     <header
-        class={`fixed top-0 flex items-center justify-center w-full min-w-[320px] h-20 ${darkTheme ? "bg-[#38444c] bg-opacity-70 backdrop-blur-md" : "bg-white bg-opacity-70 backdrop-blur-md"} z-50`}
+        class={`${fullScreen ? "hidden" : ""} fixed top-0 flex items-center justify-center w-full min-w-[320px] h-20 ${darkTheme ? "bg-[#38444c] bg-opacity-70 backdrop-blur-md" : "bg-white bg-opacity-70 backdrop-blur-md"} z-50`}
     >
         <div
             class="max-w-screen-xl mx-auto flex items-center justify-between w-full px-4"
@@ -107,6 +108,13 @@ const footerLinks = [
                     >portfolio</a
                 >
                 <a
+                    href="/sketches"
+                    data-admin-nav
+                    hidden
+                    class={`text-2xl font-bold ${darkTheme ? "md:hover:text-gray-300" : "md:hover:text-gray-600"} transition-colors duration-300`}
+                    >sketches</a
+                >
+                <a
                     id="cart-link-desktop"
                     href="/cart"
                     aria-label="See shopping cart"
@@ -133,12 +141,13 @@ const footerLinks = [
         <a href="/about" class="mb-4 font-bold">About</a>
         <a href="/contact" class="mb-4 font-bold">Contact</a>
         <a href="/portfolio" class="mb-4 font-bold">Portfolio</a>
+        <a href="/sketches" data-admin-nav hidden class="mb-4 font-bold">Sketches</a>
         <a href="/privacy-policy" class="mb-4 font-bold">Privacy Policy</a>
         <a href="/return-policy" class="mb-4 font-bold">Returns &amp; Refunds</a>
         <a href="/terms-and-conditions" class="mb-4 font-bold">Terms &amp; Conditions</a>
     </div>
 
-    <main class="flex-grow pt-[80px] pb-12 md:pb-16">
+    <main class={fullScreen ? "relative min-h-0 flex-1 overflow-hidden" : "flex-grow pt-[80px] pb-12 md:pb-16"}>
         <slot />
     </main>
 
@@ -293,6 +302,38 @@ const footerLinks = [
         </div>
     </footer>
 </div>
+
+<script>
+    document.addEventListener("astro:page-load", () => {
+        const cookieName = "admin_google_logout"
+        const isSet = document.cookie.split("; ").includes(`${cookieName}=1`)
+        if (!isSet) return
+        document.cookie = `${cookieName}=; Path=/; Max-Age=0`
+        window.location.replace("https://accounts.google.com/Logout")
+    })
+</script>
+
+<script>
+    document.addEventListener("astro:page-load", async () => {
+        const adminLinks = document.querySelectorAll<HTMLElement>("[data-admin-nav]")
+        if (!adminLinks.length) return
+
+        let loggedIn = false
+        try {
+            const response = await fetch("/auth/session", { credentials: "same-origin" })
+            if (response.ok) {
+                const data = (await response.json()) as { loggedIn?: boolean }
+                loggedIn = data.loggedIn === true
+            }
+        } catch {
+            loggedIn = false
+        }
+
+        adminLinks.forEach(link => {
+            link.hidden = !loggedIn
+        })
+    })
+</script>
 
 <script>
     document.addEventListener("astro:page-load", () => {

@@ -2,6 +2,7 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose"
 
 export const ADMIN_GROUP_NAME = "admin"
 export const ADMIN_SESSION_COOKIE_NAME = "admin_session"
+export const ADMIN_GOOGLE_LOGOUT_COOKIE_NAME = "admin_google_logout"
 export const ADMIN_LOGIN_STATE_COOKIE_NAME = "admin_login_state"
 export const ADMIN_LOGIN_RETURN_TO_COOKIE_NAME = "admin_login_return_to"
 
