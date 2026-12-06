@@ -66,6 +66,7 @@ interface Props {
     newsletter?: boolean
     noIndex?: boolean
     isHomePage?: boolean
+    fullScreen?: boolean
     productJsonLd?: {
         name: string
         description: string
@@ -90,11 +91,15 @@ const {
     newsletter = false,
     noIndex = false,
     isHomePage = false,
+    fullScreen = false,
     productJsonLd,
 } = Astro.props
 
 const currencyFromPath = currentLocaleFromPath ? localeToCurrency[currentLocaleFromPath] : undefined
 const effectiveCurrency = (currency || currencyFromPath || "gbp") as Currency
+const isSketchesPage = /(?:^|\/)sketches(?:\/|$)/.test(Astro.url.pathname)
+const blockIndexing = noIndex || isSketchesPage || import.meta.env.PUBLIC_ENV !== "production"
+const robotsContent = isSketchesPage ? "noindex, nofollow, noarchive" : "noindex, nofollow"
 ---
 
 <!doctype html>
@@ -114,15 +119,15 @@ const effectiveCurrency = (currency || currencyFromPath || "gbp") as Currency
         <title>{title}</title>
         <meta name="application-name" content="Andrea Diotallevi Art" />
 
-        {noIndex || import.meta.env.PUBLIC_ENV !== "production" ? (
-            <meta name="robots" content="noindex, nofollow" />
+        {blockIndexing ? (
+            <meta name="robots" content={robotsContent} />
         ) : null}
 
         {image ? <meta name="image" content={image} /> : null}
 
         <!-- Open Graph Meta Tags -->
-        <link rel="canonical" href={cleanedUrl} />
-        {alternateLinks.length ? (
+        {isSketchesPage ? null : <link rel="canonical" href={cleanedUrl} />}
+        {!isSketchesPage && alternateLinks.length ? (
             <>
                 {alternateLinks.map(link => (
                     <link rel="alternate" hreflang={link.hreflang} href={link.href} />
@@ -132,7 +137,7 @@ const effectiveCurrency = (currency || currencyFromPath || "gbp") as Currency
                 ) : null}
             </>
         ) : null}
-        <meta property="og:url" content={cleanedUrl} />
+        {isSketchesPage ? null : <meta property="og:url" content={cleanedUrl} />}
         <meta property="og:type" content={type} />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
@@ -172,21 +177,23 @@ const effectiveCurrency = (currency || currencyFromPath || "gbp") as Currency
         />
         
         <!-- JSON-LD Structured Data: WebSite, Organization, and optionally WebPage/Product -->
-        <script
-            is:inline
-            type="application/ld+json"
-            set:html={JSON.stringify(
-                generateStructuredData({
-                    siteOrigin,
-                    pageUrl: cleanedUrl,
-                    pageTitle: title,
-                    product: type === "product" && productJsonLd ? productJsonLd : undefined,
-                    offerPrice: amount ?? "0",
-                    offerCurrency: effectiveCurrency,
-                    pageLocale: (currentLocaleFromPath || defaultLocale) as string,
-                })
-            )}
-        ></script>
+        {isSketchesPage ? null : (
+            <script
+                is:inline
+                type="application/ld+json"
+                set:html={JSON.stringify(
+                    generateStructuredData({
+                        siteOrigin,
+                        pageUrl: cleanedUrl,
+                        pageTitle: title,
+                        product: type === "product" && productJsonLd ? productJsonLd : undefined,
+                        offerPrice: amount ?? "0",
+                        offerCurrency: effectiveCurrency,
+                        pageLocale: (currentLocaleFromPath || defaultLocale) as string,
+                    })
+                )}
+            ></script>
+        )}
 
         <!-- Google tag (gtag.js) -->
         <script
@@ -213,9 +220,10 @@ const effectiveCurrency = (currency || currencyFromPath || "gbp") as Currency
         <GlobalStyles />
         <NavigationLayout
             darkTheme={darkTheme}
-            hideFooter={hideFooter}
+            hideFooter={hideFooter || fullScreen}
             newsletter={newsletter}
             isHomePage={isHomePage}
+            fullScreen={fullScreen}
         >
             <slot />
         </NavigationLayout>

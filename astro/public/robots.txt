@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /sketches
+Disallow: /*/sketches
+
+Sitemap: https://andreadiotalleviart.com/sitemap.xml
