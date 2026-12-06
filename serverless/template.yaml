@@ -86,6 +86,10 @@ Resources:
                     - IsStaging
                     - "https://deploy-preview-94--andreadiotalleviart.netlify.app/auth/callback"
                     - !Ref AWS::NoValue
+                - !If
+                    - IsStaging
+                    - "https://cursor-private-sketches-c5e5--andreadiotalleviart.netlify.app/auth/callback"
+                    - !Ref AWS::NoValue
             LogoutURLs:
                 - !If
                     - IsProduction
@@ -97,6 +101,10 @@ Resources:
                 - !If
                     - IsStaging
                     - "https://deploy-preview-94--andreadiotalleviart.netlify.app"
+                    - !Ref AWS::NoValue
+                - !If
+                    - IsStaging
+                    - "https://cursor-private-sketches-c5e5--andreadiotalleviart.netlify.app"
                     - !Ref AWS::NoValue
             AccessTokenValidity: 1
             IdTokenValidity: 1
