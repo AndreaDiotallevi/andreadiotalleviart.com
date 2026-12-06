@@ -4,6 +4,7 @@ export const sketches = [
     { slug: "circles", title: "Circles" },
     { slug: "fractals", title: "Fractals" },
     { slug: "delaunay", title: "Delaunay" },
+    { slug: "delaunayDual", title: "Delaunay Dual" },
     { slug: "tsp", title: "Travelling Salesman" },
     { slug: "flood", title: "Flood Fill" },
     { slug: "orbit3d", title: "Orbit 3D" },
