@@ -1,6 +1,13 @@
 export type SketchMount = (container: HTMLElement) => () => void
 
-export const sketches = [{ slug: "circles", title: "Circles" }] as const
+export const sketches = [
+    { slug: "circles", title: "Circles" },
+    { slug: "fractals", title: "Fractals" },
+    { slug: "delaunay", title: "Delaunay" },
+    { slug: "tsp", title: "Travelling Salesman" },
+    { slug: "flood", title: "Flood Fill" },
+    { slug: "orbit3d", title: "Orbit 3D" },
+] as const
 
 const loaders = import.meta.glob<SketchMount>("./definitions/*.ts", {
     import: "mount",
