@@ -431,6 +431,8 @@ export function mount(container: HTMLElement): () => void {
         /**
          * Background wash: RGB-invert each focus colour, soften toward white,
          * then inverse-distance lerp those hues across the canvas.
+         * Computed on a low-res buffer and scaled up so the blend looks smooth
+         * (avoids the blocky rect grid).
          */
         const drawFocusInvertField = (
             width: number,
@@ -464,34 +466,47 @@ export function mount(container: HTMLElement): () => void {
                 }
             })
 
-            const step = Math.max(
-                4,
-                Math.floor(Math.min(cellX, cellY, width, height) / 5),
-            )
+            const scaleDown = 6
+            const bw = Math.max(2, Math.ceil(width / scaleDown))
+            const bh = Math.max(2, Math.ceil(height / scaleDown))
+            const field = sketch.createGraphics(bw, bh)
+            field.pixelDensity(1)
+            field.loadPixels()
 
-            sketch.push()
-            sketch.colorMode(sketch.RGB, 255)
-            sketch.noStroke()
-            for (let y = 0; y < height; y += step) {
-                for (let x = 0; x < width; x += step) {
+            const sx = width / bw
+            const sy = height / bh
+            for (let iy = 0; iy < bh; iy++) {
+                const py = (iy + 0.5) * sy
+                for (let ix = 0; ix < bw; ix++) {
+                    const px = (ix + 0.5) * sx
                     let wr = 0
                     let wg = 0
                     let wb = 0
                     let wSum = 0
                     for (const sample of inverted) {
-                        const dx = x + step * 0.5 - sample.x
-                        const dy = y + step * 0.5 - sample.y
+                        const dx = px - sample.x
+                        const dy = py - sample.y
                         const w = 1 / (dx * dx + dy * dy + 1)
                         wr += sample.r * w
                         wg += sample.g * w
                         wb += sample.b * w
                         wSum += w
                     }
-                    sketch.fill(wr / wSum, wg / wSum, wb / wSum)
-                    sketch.rect(x, y, step + 1, step + 1)
+                    const i = (iy * bw + ix) * 4
+                    field.pixels[i] = wr / wSum
+                    field.pixels[i + 1] = wg / wSum
+                    field.pixels[i + 2] = wb / wSum
+                    field.pixels[i + 3] = 255
                 }
             }
+            field.updatePixels()
+
+            sketch.push()
+            sketch.imageMode(sketch.CORNER)
+            // Bilinear upsample → smooth wash instead of visible colour squares.
+            sketch.image(field, 0, 0, width, height)
             sketch.pop()
+            field.remove()
         }
     }, container)
 
