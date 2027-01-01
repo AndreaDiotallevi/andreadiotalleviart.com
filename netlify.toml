@@ -4,6 +4,26 @@
   status = 301
   force = true
 
+[[headers]]
+  for = "/sketches"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[headers]]
+  for = "/sketches/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[headers]]
+  for = "/*/sketches"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[headers]]
+  for = "/*/sketches/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
 [context.deploy-preview]
   [[context.deploy-preview.headers]]
     for = "/*"

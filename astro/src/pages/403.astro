@@ -2,9 +2,14 @@
 export const prerender = false
 
 import BaseLayout from "@layouts/BaseLayout.astro"
+import { ADMIN_SESSION_COOKIE_NAME, verifyAdminSessionToken } from "@utils/auth"
 
 Astro.response.status = 403
 Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive")
+
+const sessionToken = Astro.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value
+const sessionClaims = sessionToken ? await verifyAdminSessionToken(sessionToken) : null
+const signedInEmail = sessionClaims?.email
 ---
 
 <BaseLayout
@@ -16,6 +21,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive")
     <div class="max-w-screen-md mx-auto px-4 py-8 pt-0 md:pt-8">
         <h1 class="text-2xl md:text-5xl font-bold">403</h1>
         <p class="mt-4">You are signed in but not authorized to access this page.</p>
+        {signedInEmail ? <p class="mt-2">Signed in as {signedInEmail}.</p> : null}
         <div class="mt-8 flex flex-col gap-3">
             <a
                 href="/"

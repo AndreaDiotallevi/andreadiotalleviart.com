@@ -1,0 +1,76 @@
+---
+export const prerender = false
+
+import BaseLayout from "@layouts/BaseLayout.astro"
+import { sketches } from "../../sketches/registry"
+import {
+    ADMIN_SESSION_COOKIE_NAME,
+    isAdminUser,
+    shouldUseSecureCookie,
+    verifyAdminSessionToken,
+} from "@utils/auth"
+
+const sessionToken = Astro.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value
+const NOINDEX_ROBOTS_TAG = "noindex, nofollow, noarchive"
+
+const redirectWithNoIndex = (location: string): Response =>
+    new Response(null, {
+        status: 302,
+        headers: {
+            Location: location,
+            "X-Robots-Tag": NOINDEX_ROBOTS_TAG,
+        },
+    })
+
+if (!sessionToken) {
+    return redirectWithNoIndex("/auth/login?returnTo=%2Fsketches")
+}
+
+const sessionClaims = await verifyAdminSessionToken(sessionToken)
+
+if (!sessionClaims) {
+    Astro.cookies.set(ADMIN_SESSION_COOKIE_NAME, "", {
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: shouldUseSecureCookie(Astro.url),
+        maxAge: 0,
+    })
+
+    return redirectWithNoIndex("/auth/login?returnTo=%2Fsketches")
+}
+
+if (!isAdminUser(sessionClaims.groups)) {
+    return redirectWithNoIndex("/403")
+}
+
+Astro.response.headers.set("X-Robots-Tag", NOINDEX_ROBOTS_TAG)
+---
+
+<BaseLayout
+    title="Sketches | Andrea Diotallevi Art"
+    description="Private generative sketches."
+    noIndex={true}
+>
+    <div class="max-w-screen-xl mx-auto px-4 py-8 pt-0 md:pt-8 text-gray-800">
+        <h1 class="text-2xl md:text-5xl font-bold mb-4 md:mb-6 text-center">Sketches</h1>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6" data-sketch-grid>
+            {
+                sketches.map(sketch => (
+                    <a
+                        href={`/sketches/${sketch.slug}`}
+                        class="block aspect-square overflow-hidden bg-[#0c1018] [&_canvas]:pointer-events-none"
+                        data-sketch={sketch.slug}
+                        aria-label={sketch.title}
+                    />
+                ))
+            }
+        </div>
+    </div>
+</BaseLayout>
+
+<script>
+    import { bootSketches } from "../../scripts/mountSketches"
+
+    bootSketches()
+</script>

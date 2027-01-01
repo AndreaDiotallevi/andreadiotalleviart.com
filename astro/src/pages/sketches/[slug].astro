@@ -1,0 +1,95 @@
+---
+export const prerender = false
+
+import BaseLayout from "@layouts/BaseLayout.astro"
+import { sketches } from "../../sketches/registry"
+import {
+    ADMIN_SESSION_COOKIE_NAME,
+    isAdminUser,
+    shouldUseSecureCookie,
+    verifyAdminSessionToken,
+} from "@utils/auth"
+
+const slug = Astro.params.slug
+const sketch = sketches.find(item => item.slug === slug)
+const returnTo = encodeURIComponent(sketch ? `/sketches/${sketch.slug}` : "/sketches")
+const sessionToken = Astro.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value
+const NOINDEX_ROBOTS_TAG = "noindex, nofollow, noarchive"
+
+const redirectWithNoIndex = (location: string): Response =>
+    new Response(null, {
+        status: 302,
+        headers: {
+            Location: location,
+            "X-Robots-Tag": NOINDEX_ROBOTS_TAG,
+        },
+    })
+
+if (!sessionToken) {
+    return redirectWithNoIndex(`/auth/login?returnTo=${returnTo}`)
+}
+
+const sessionClaims = await verifyAdminSessionToken(sessionToken)
+
+if (!sessionClaims) {
+    Astro.cookies.set(ADMIN_SESSION_COOKIE_NAME, "", {
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: shouldUseSecureCookie(Astro.url),
+        maxAge: 0,
+    })
+
+    return redirectWithNoIndex(`/auth/login?returnTo=${returnTo}`)
+}
+
+if (!isAdminUser(sessionClaims.groups)) {
+    return redirectWithNoIndex("/403")
+}
+
+Astro.response.headers.set("X-Robots-Tag", NOINDEX_ROBOTS_TAG)
+
+if (!sketch) {
+    Astro.response.status = 404
+}
+---
+
+{
+    sketch ? (
+        <BaseLayout
+            title={`${sketch.title} | Sketches`}
+            description="Private generative sketch."
+            noIndex={true}
+            hideFooter={true}
+            fullScreen={true}
+        >
+            <a
+                href="/sketches"
+                class="fixed left-4 top-4 z-10 rounded bg-black/60 px-3 py-1 text-sm font-semibold text-white"
+            >
+                Sketches
+            </a>
+            <div class="absolute inset-0" data-sketch={sketch.slug} />
+        </BaseLayout>
+    ) : (
+        <BaseLayout
+            title="Sketch not found | Sketches"
+            description="This sketch does not exist."
+            noIndex={true}
+            hideFooter={true}
+        >
+            <div class="max-w-screen-md mx-auto px-4 py-8 pt-0 md:pt-8">
+                <h1 class="text-2xl md:text-5xl font-bold">Sketch not found</h1>
+                <a href="/sketches" class="mt-6 inline-block font-semibold underline">
+                    Back to sketches
+                </a>
+            </div>
+        </BaseLayout>
+    )
+}
+
+<script>
+    import { bootSketches } from "../../scripts/mountSketches"
+
+    bootSketches()
+</script>
