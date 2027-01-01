@@ -309,7 +309,8 @@ export function mount(container: HTMLElement): () => void {
         const updateSeedMeta = () => {
             const el = metaEl()
             if (!el) return
-            el.textContent = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
+            // Same value seeds both sketch.randomSeed and sketch.noiseSeed.
+            el.textContent = `random+noise seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
         }
 
         const saveSketchImage = () => {
