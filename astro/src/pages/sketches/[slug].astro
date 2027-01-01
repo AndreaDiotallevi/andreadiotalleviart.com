@@ -64,9 +64,13 @@ if (!sketch) {
             fullScreen={true}
         >
             <div class="fixed left-4 top-4 z-20 flex max-w-[calc(100vw-2rem)] flex-wrap items-center rounded bg-white text-sm text-neutral-800">
-                <a href="/sketches" class="px-3 py-1">
+                <a
+                    href="/sketches"
+                    class="px-3 py-1 text-blue-600 underline"
+                >
                     Sketches
                 </a>
+                <div class="px-3 py-1">{sketch.title}</div>
                 <div
                     data-sketch-meta
                     class="px-3 py-1 empty:hidden"
