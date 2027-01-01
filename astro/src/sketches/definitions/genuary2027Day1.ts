@@ -115,10 +115,20 @@ export function mount(container: HTMLElement): () => void {
             gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
             focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
             gridScaleStep = sketch.random(0.008, 0.025)
-            // Slightly larger discs when the grid is sparse.
-            const diameterMin = gridCount <= 7 ? 0.52 : 0.48
-            const diameterMax = gridCount <= 7 ? 0.64 : 0.58
-            baseDiameterRatio = sketch.random(diameterMin, diameterMax)
+            // Diameter as a fraction of cell spacing. ~1.0 ⇒ neighbours almost
+            // touch; bias still favors mid sizes, but some seeds pack tight.
+            const packRoll = sketch.random()
+            if (packRoll < 0.22) {
+                // Tight: circles nearly touching (wobble may kiss/overlap).
+                baseDiameterRatio = sketch.random(0.88, 0.98)
+            } else if (packRoll < 0.55) {
+                baseDiameterRatio = sketch.random(0.68, 0.86)
+            } else {
+                baseDiameterRatio = sketch.random(
+                    gridCount <= 7 ? 0.5 : 0.46,
+                    gridCount <= 7 ? 0.66 : 0.62,
+                )
+            }
             diameterStep = sketch.random(0.003, 0.008)
 
             // Shared geometry: 3–5 size steps. Colours / depth are per point.
