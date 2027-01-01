@@ -1,6 +1,7 @@
 export type SketchMount = (container: HTMLElement) => () => void
 
 export const sketches = [
+    { slug: "genuary2027Day1", title: "Genuary 2027 — Day 1" },
     { slug: "circles", title: "Circles" },
     { slug: "fractals", title: "Fractals" },
     { slug: "delaunay", title: "Delaunay" },
