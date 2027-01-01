@@ -52,7 +52,10 @@ export function mount(container: HTMLElement): () => void {
     const instance = new p5(sketch => {
         let randomSeedValue = 0
         let noiseSeedValue = 0
-        let gridCount = 12
+        /** Point count along the shorter canvas axis (square cell size). */
+        let shortCount = 12
+        let gridCols = 12
+        let gridRows = 12
         let focusCount = 3
         let gridScaleStep = 0.015
         let baseDiameterRatio = 0.54
@@ -64,6 +67,7 @@ export function mount(container: HTMLElement): () => void {
         let diameterRatios: number[] = []
         let pointStacks: PointStack[] = []
         let foci: Focus[] = []
+        let latticeKey = ""
 
         let pressStartedAt = 0
         let holdTimer: ReturnType<typeof setTimeout> | null = null
@@ -74,8 +78,8 @@ export function mount(container: HTMLElement): () => void {
             const width = Math.max(1, Math.floor(container.clientWidth))
             const height = Math.max(1, Math.floor(container.clientHeight))
             sketch.resizeCanvas(width, height)
-            updateSeedMeta()
             sketch.redraw()
+            updateSeedMeta()
         }
 
         const clearHoldTimer = () => {
@@ -125,9 +129,10 @@ export function mount(container: HTMLElement): () => void {
             sketch.randomSeed(randomSeedValue)
             sketch.noiseSeed(noiseSeedValue)
 
-            // Skew toward fewer points (bigger circles): 4–14, mostly low.
-            gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
-            focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
+            // Density along the shorter side: 4–14, mostly low.
+            shortCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
+            focusCount = Math.floor(sketch.random(2, Math.min(6, shortCount + 1)))
+            latticeKey = ""
 
             // Neighbour pack from the outermost disc (cell-relative).
             const packRoll = sketch.random()
@@ -176,30 +181,16 @@ export function mount(container: HTMLElement): () => void {
                 stackBase = maxLayers - 2
             }
 
-            // Each focus claims one unique palette colour as dominant;
-            // leftover hues have no home region.
-            foci = pickFoci(gridCount)
-
-            pointStacks = []
-            for (let row = 0; row < gridCount; row++) {
-                for (let col = 0; col < gridCount; col++) {
-                    const extra = sketch.random() < 0.42 ? 1 : 0
-                    const depth = Math.min(maxLayers, stackBase + extra)
-                    const dominant = nearestFocus(col, row).colour
-                    pointStacks.push({
-                        depth,
-                        colours: buildPointColours(depth, dominant),
-                    })
-                }
-            }
+            // Lattice (cols/rows/foci/stacks) is built in syncLattice() from
+            // the current canvas size so cells stay square.
         }
 
-        const pickFoci = (count: number): Focus[] => {
+        const pickFoci = (cols: number, rows: number): Focus[] => {
             const picked: Focus[] = []
             const used = new Set<string>()
             const maxFoci = Math.min(
                 focusCount,
-                count * count,
+                cols * rows,
                 PALETTE.length,
             )
 
@@ -213,8 +204,8 @@ export function mount(container: HTMLElement): () => void {
             }
 
             while (picked.length < maxFoci) {
-                const col = Math.floor(sketch.random(count))
-                const row = Math.floor(sketch.random(count))
+                const col = Math.floor(sketch.random(cols))
+                const row = Math.floor(sketch.random(rows))
                 const key = `${col}:${row}`
                 if (used.has(key)) continue
                 used.add(key)
@@ -226,6 +217,68 @@ export function mount(container: HTMLElement): () => void {
             }
 
             return picked
+        }
+
+        const rebuildPointStacks = () => {
+            pointStacks = []
+            for (let row = 0; row < gridRows; row++) {
+                for (let col = 0; col < gridCols; col++) {
+                    const extra = sketch.random() < 0.42 ? 1 : 0
+                    const depth = Math.min(maxLayers, stackBase + extra)
+                    const dominant = nearestFocus(col, row).colour
+                    pointStacks.push({
+                        depth,
+                        colours: buildPointColours(depth, dominant),
+                    })
+                }
+            }
+        }
+
+        /**
+         * Square cells sized from the shorter side (`shortCount` points).
+         * Longer axis gets more points so the lattice is not aspect-stretched.
+         */
+        const syncLattice = (width: number, height: number) => {
+            const maxDiameterRatio =
+                diameterRatios.length > 0
+                    ? Math.max(...diameterRatios)
+                    : baseDiameterRatio
+            const border = Math.min(width, height) * borderRatio
+            const approxCell =
+                (Math.min(width, height) - border * 2) /
+                Math.max(1, shortCount - 1)
+            const radiusPad =
+                approxCell * maxDiameterRatio * 0.5 * maxOutlineWobble * 1.03
+            const inset = border + radiusPad
+            const extentX = Math.max(1, width - inset * 2)
+            const extentY = Math.max(1, height - inset * 2)
+            const cell = Math.min(extentX, extentY) / Math.max(1, shortCount - 1)
+            const cols = Math.max(
+                2,
+                Math.floor(extentX / cell + 1e-6) + 1,
+            )
+            const rows = Math.max(
+                2,
+                Math.floor(extentY / cell + 1e-6) + 1,
+            )
+            const key = `${cols}x${rows}:${shortCount}:${randomSeedValue}`
+            if (key === latticeKey && pointStacks.length === cols * rows) {
+                return { cell, inset, extentX, extentY }
+            }
+
+            gridCols = cols
+            gridRows = rows
+            latticeKey = key
+            // Deterministic lattice RNG from the run seed (independent of
+            // how many randoms buildVariation already consumed).
+            sketch.randomSeed(randomSeedValue ^ 0x9e3779b9)
+            sketch.noiseSeed(noiseSeedValue)
+            foci = pickFoci(gridCols, gridRows)
+            rebuildPointStacks()
+            sketch.randomSeed(randomSeedValue)
+            sketch.noiseSeed(noiseSeedValue)
+
+            return { cell, inset, extentX, extentY }
         }
 
         const nearestFocus = (col: number, row: number): Focus => {
@@ -355,8 +408,8 @@ export function mount(container: HTMLElement): () => void {
             sketch.strokeWeight(weight)
             sketch.strokeCap(sketch.ROUND)
 
-            for (let row = 0; row < gridCount; row++) {
-                for (let col = 0; col < gridCount; col++) {
+            for (let row = 0; row < gridRows; row++) {
+                for (let col = 0; col < gridCols; col++) {
                     const focus = nearestFocus(col, row)
                     if (focus.col === col && focus.row === row) continue
 
@@ -498,8 +551,8 @@ export function mount(container: HTMLElement): () => void {
 
             sketch.push()
             sketch.colorMode(sketch.RGB, 255, 255, 255, 1)
-            for (let row = 0; row < gridCount; row++) {
-                for (let col = 0; col < gridCount; col++) {
+            for (let row = 0; row < gridRows; row++) {
+                for (let col = 0; col < gridCols; col++) {
                     const focus = nearestFocus(col, row)
                     const baseX = originX + col * cellX
                     const baseY = originY + row * cellY
@@ -540,8 +593,7 @@ export function mount(container: HTMLElement): () => void {
             layerIndex: number,
             originX: number,
             originY: number,
-            cellX: number,
-            cellY: number,
+            cell: number,
             maxScale: number,
         ) => {
             const circleNoise = sketch.noise(layerIndex * 0.41, 22.7)
@@ -549,11 +601,11 @@ export function mount(container: HTMLElement): () => void {
             const diameterRatio =
                 diameterRatios[layerIndex] *
                 sketch.map(circleNoise, 0, 1, 0.97, 1.03)
-            const diameter = Math.min(cellX, cellY) * diameterRatio
+            const diameter = cell * diameterRatio
 
-            for (let row = 0; row < gridCount; row++) {
-                for (let col = 0; col < gridCount; col++) {
-                    const stack = pointStacks[row * gridCount + col]
+            for (let row = 0; row < gridRows; row++) {
+                for (let col = 0; col < gridCols; col++) {
+                    const stack = pointStacks[row * gridCols + col]
                     const firstLayer = maxLayers - stack.depth
                     if (layerIndex < firstLayer) continue
 
@@ -566,10 +618,10 @@ export function mount(container: HTMLElement): () => void {
                     )
 
                     const focus = nearestFocus(col, row)
-                    const baseX = originX + col * cellX
-                    const baseY = originY + row * cellY
-                    const focusX = originX + focus.col * cellX
-                    const focusY = originY + focus.row * cellY
+                    const baseX = originX + col * cell
+                    const baseY = originY + row * cell
+                    const focusX = originX + focus.col * cell
+                    const focusY = originY + focus.row * cell
 
                     // Pin at foci: all layers share that point.
                     // Away from the focus, slight scale creates visible diffs.
@@ -594,7 +646,7 @@ export function mount(container: HTMLElement): () => void {
         const updateSeedMeta = () => {
             const el = metaEl()
             if (!el) return
-            el.textContent = `canvas ${sketch.width}×${sketch.height}  ·  random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
+            el.textContent = `canvas ${sketch.width}×${sketch.height}  ·  random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCols}×${gridRows}  ·  short ${shortCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
         }
 
         const saveSketchImage = () => {
@@ -603,7 +655,8 @@ export function mount(container: HTMLElement): () => void {
                 `${sketch.width}x${sketch.height}`,
                 `rand${randomSeedValue}`,
                 `noise${noiseSeedValue}`,
-                `grid${gridCount}`,
+                `grid${gridCols}x${gridRows}`,
+                `short${shortCount}`,
                 `foci${foci.length}`,
                 `stack${stackBase}to${Math.min(maxLayers, stackBase + 1)}of${maxLayers}`,
                 `scale${gridScaleStep.toFixed(3)}`,
@@ -616,8 +669,8 @@ export function mount(container: HTMLElement): () => void {
 
         const regenerate = () => {
             buildVariation()
-            updateSeedMeta()
             sketch.redraw()
+            updateSeedMeta()
         }
 
         const onPressStart = () => {
@@ -656,7 +709,6 @@ export function mount(container: HTMLElement): () => void {
             sketch.noStroke()
             sketch.noLoop()
             buildVariation()
-            updateSeedMeta()
             fit()
             observer = new ResizeObserver(() => fit())
             observer.observe(container)
@@ -672,38 +724,38 @@ export function mount(container: HTMLElement): () => void {
 
         sketch.draw = () => {
             const { width, height } = sketch
-            const divisions = Math.max(1, gridCount - 1)
-            const border = Math.min(width, height) * borderRatio
-            const approxCell =
-                (Math.min(width, height) - border * 2) / divisions
-            const maxDiameterRatio = Math.max(...diameterRatios)
-            const radiusPad =
-                approxCell * maxDiameterRatio * 0.5 * maxOutlineWobble * 1.03
-            const inset = border + radiusPad
-            const baseExtentX = Math.max(1, width - inset * 2)
-            const baseExtentY = Math.max(1, height - inset * 2)
-            const cellX = baseExtentX / divisions
-            const cellY = baseExtentY / divisions
+            const { cell, inset, extentX, extentY } = syncLattice(
+                width,
+                height,
+            )
+            const gridW = (gridCols - 1) * cell
+            const gridH = (gridRows - 1) * cell
+            const originX = inset + (extentX - gridW) * 0.5
+            const originY = inset + (extentY - gridH) * 0.5
             const maxScale = Math.max(
                 ...diameterRatios.map((_, index) => layerScale(index)),
             )
 
-            const washSamples = buildWashSamples(inset, inset, cellX, cellY)
+            const washSamples = buildWashSamples(
+                originX,
+                originY,
+                cell,
+                cell,
+            )
             drawFocusInvertField(width, height, washSamples)
-            // drawHomothetyFieldLines(inset, inset, cellX, cellY)
+            // drawHomothetyFieldLines(originX, originY, cell, cell)
             drawFocusAwareGroundShadows(
-                inset,
-                inset,
-                cellX,
-                cellY,
+                originX,
+                originY,
+                cell,
+                cell,
                 maxScale,
                 washSamples,
             )
 
             // Biggest discs first, then progressively smaller on top.
-            // Each point supplies its own colour for that geometric step.
             for (let i = maxLayers - 1; i >= 0; i--) {
-                drawGeometricLayer(i, inset, inset, cellX, cellY, maxScale)
+                drawGeometricLayer(i, originX, originY, cell, maxScale)
             }
         }
 
