@@ -17,51 +17,52 @@ export function mount(container: HTMLElement): () => void {
 
     // Start from the base 6×6, then each layer grows only slightly.
     // Drawn back-to-front: biggest first, smallest on top.
+    // Yellow / red / blue only.
     const layers: Layer[] = [
         {
             count: 6,
-            diameterRatio: 0.42,
-            hue: 350,
-            saturation: 42,
+            diameterRatio: 0.44,
+            hue: 55,
+            saturation: 85,
+            brightness: 95,
+            alpha: 0.96,
+        },
+        {
+            count: 6,
+            diameterRatio: 0.445,
+            hue: 8,
+            saturation: 82,
+            brightness: 88,
+            alpha: 0.96,
+        },
+        {
+            count: 6,
+            diameterRatio: 0.45,
+            hue: 220,
+            saturation: 70,
             brightness: 78,
             alpha: 0.96,
         },
         {
             count: 6,
-            diameterRatio: 0.44,
-            hue: 205,
-            saturation: 48,
-            brightness: 72,
+            diameterRatio: 0.455,
+            hue: 50,
+            saturation: 80,
+            brightness: 92,
             alpha: 0.96,
         },
         {
             count: 6,
             diameterRatio: 0.46,
-            hue: 8,
-            saturation: 64,
-            brightness: 82,
-            alpha: 0.96,
-        },
-        {
-            count: 6,
-            diameterRatio: 0.48,
-            hue: 18,
-            saturation: 58,
+            hue: 355,
+            saturation: 78,
             brightness: 86,
-            alpha: 0.96,
-        },
-        {
-            count: 6,
-            diameterRatio: 0.5,
-            hue: 28,
-            saturation: 22,
-            brightness: 94,
             alpha: 0.96,
         },
     ]
 
-    // Each step makes the grid extent slightly larger than the base.
-    const gridScaleStep = 0.04
+    // Each step makes the grid extent only slightly larger than the base.
+    const gridScaleStep = 0.015
     const marginRatio = 0.06
     const outlinePoints = 28
 
