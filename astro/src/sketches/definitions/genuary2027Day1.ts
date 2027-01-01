@@ -1,26 +1,32 @@
 import p5 from "p5"
 
-type Layer = {
-    /** Circles along one edge of the grid. */
-    count: number
-    /** Circle diameter as a fraction of cell size. */
-    diameterRatio: number
+type Swatch = {
     hue: number
     saturation: number
     brightness: number
-    alpha: number
 }
 
 type Focus = { col: number; row: number }
 
+/** Per-point stack: own depth and colour order. */
+type PointStack = {
+    /** How many discs at this point (n or n+1). */
+    depth: number
+    /**
+     * Colours for this point's discs, mapped onto the `depth` largest
+     * geometric layers. Index 0 = smallest of those, last = largest/back.
+     */
+    colours: Swatch[]
+}
+
 /** Fixed yellow / red / blue palette; geometry varies per seed. */
-const PALETTE = [
+const PALETTE: readonly Swatch[] = [
     { hue: 55, saturation: 85, brightness: 95 },
     { hue: 8, saturation: 82, brightness: 88 },
     { hue: 220, saturation: 70, brightness: 78 },
     { hue: 50, saturation: 80, brightness: 92 },
     { hue: 355, saturation: 78, brightness: 86 },
-] as const
+]
 
 const SKETCH_SLUG = "genuary2027Day1"
 const HOLD_SAVE_MS = 550
@@ -41,12 +47,13 @@ export function mount(container: HTMLElement): () => void {
         let gridScaleStep = 0.015
         let baseDiameterRatio = 0.54
         let diameterStep = 0.005
-        let layers: Layer[] = []
-        let foci: Focus[] = []
-        /** Per grid point: how many layers to draw (n or n+1). */
-        let pointDepth: Uint8Array = new Uint8Array(0)
-        /** Base stack depth n; some points use n+1. */
+        /** Shared geometric layer count (diameters / homothety steps). */
+        let maxLayers = 5
+        /** Base stack depth n; each point uses n or n+1. */
         let stackBase = 3
+        let diameterRatios: number[] = []
+        let pointStacks: PointStack[] = []
+        let foci: Focus[] = []
 
         let pressStartedAt = 0
         let holdTimer: ReturnType<typeof setTimeout> | null = null
@@ -67,6 +74,23 @@ export function mount(container: HTMLElement): () => void {
             }
         }
 
+        const pickSwatch = (): Swatch => {
+            return PALETTE[Math.floor(sketch.random(PALETTE.length))]
+        }
+
+        /** Independent colour sequence for one point (with replacement). */
+        const buildPointColours = (depth: number): Swatch[] => {
+            const colours = Array.from({ length: depth }, () => pickSwatch())
+            // Extra shuffle so order is not just sequential sampling order.
+            for (let i = colours.length - 1; i > 0; i--) {
+                const j = Math.floor(sketch.random(i + 1))
+                const tmp = colours[i]
+                colours[i] = colours[j]
+                colours[j] = tmp
+            }
+            return colours
+        }
+
         const buildVariation = () => {
             // Fresh run seed on each generation; kept for display / filename.
             seed = Math.floor(Math.random() * 1_000_000_000)
@@ -83,41 +107,27 @@ export function mount(container: HTMLElement): () => void {
             baseDiameterRatio = sketch.random(diameterMin, diameterMax)
             diameterStep = sketch.random(0.003, 0.008)
 
-            // 3–5 geometric layers; colours sampled with replacement + shuffled
-            // so stacks can read "red red yellow" etc.
-            const layerTotal = Math.floor(sketch.random(3, 6))
-            const colourOrder = Array.from({ length: layerTotal }, () => {
-                return PALETTE[Math.floor(sketch.random(PALETTE.length))]
-            })
-            for (let i = colourOrder.length - 1; i > 0; i--) {
-                const j = Math.floor(sketch.random(i + 1))
-                const tmp = colourOrder[i]
-                colourOrder[i] = colourOrder[j]
-                colourOrder[j] = tmp
+            // Shared geometry: 3–5 size steps. Colours / depth are per point.
+            maxLayers = Math.floor(sketch.random(3, 6))
+            diameterRatios = Array.from(
+                { length: maxLayers },
+                (_, index) => baseDiameterRatio + index * diameterStep,
+            )
+
+            stackBase = Math.max(2, maxLayers - 1)
+            if (maxLayers > 3 && sketch.random() < 0.45) {
+                stackBase = maxLayers - 2
             }
 
-            layers = colourOrder.map((swatch, index) => ({
-                count: gridCount,
-                diameterRatio: baseDiameterRatio + index * diameterStep,
-                hue: swatch.hue,
-                saturation: swatch.saturation,
-                brightness: swatch.brightness,
-                alpha,
-            }))
-
-            // Most points draw n layers; some draw n+1 (capped at layerTotal).
-            stackBase = Math.max(2, layerTotal - 1)
-            if (layerTotal > 3 && sketch.random() < 0.45) {
-                stackBase = layerTotal - 2
-            }
-            pointDepth = new Uint8Array(gridCount * gridCount)
+            pointStacks = []
             for (let row = 0; row < gridCount; row++) {
                 for (let col = 0; col < gridCount; col++) {
                     const extra = sketch.random() < 0.42 ? 1 : 0
-                    pointDepth[row * gridCount + col] = Math.min(
-                        layerTotal,
-                        stackBase + extra,
-                    )
+                    const depth = Math.min(maxLayers, stackBase + extra)
+                    pointStacks.push({
+                        depth,
+                        colours: buildPointColours(depth),
+                    })
                 }
             }
 
@@ -197,8 +207,7 @@ export function mount(container: HTMLElement): () => void {
             )
         }
 
-        const drawLayer = (
-            layer: Layer,
+        const drawGeometricLayer = (
             layerIndex: number,
             originX: number,
             originY: number,
@@ -209,22 +218,23 @@ export function mount(container: HTMLElement): () => void {
             const circleNoise = sketch.noise(layerIndex * 0.41, 22.7)
             const scale = layerScale(layerIndex) / maxScale
             const diameterRatio =
-                layer.diameterRatio *
+                diameterRatios[layerIndex] *
                 sketch.map(circleNoise, 0, 1, 0.97, 1.03)
             const diameter = Math.min(cellX, cellY) * diameterRatio
 
-            sketch.fill(
-                layer.hue,
-                layer.saturation,
-                layer.brightness,
-                layer.alpha,
-            )
+            for (let row = 0; row < gridCount; row++) {
+                for (let col = 0; col < gridCount; col++) {
+                    const stack = pointStacks[row * gridCount + col]
+                    const firstLayer = maxLayers - stack.depth
+                    if (layerIndex < firstLayer) continue
 
-            for (let row = 0; row < layer.count; row++) {
-                for (let col = 0; col < layer.count; col++) {
-                    // Depth d draws the d largest layers (highest indices).
-                    const depth = pointDepth[row * gridCount + col] ?? layers.length
-                    if (layerIndex < layers.length - depth) continue
+                    const swatch = stack.colours[layerIndex - firstLayer]
+                    sketch.fill(
+                        swatch.hue,
+                        swatch.saturation,
+                        swatch.brightness,
+                        alpha,
+                    )
 
                     const focus = nearestFocus(col, row)
                     const baseX = originX + col * cellX
@@ -250,7 +260,7 @@ export function mount(container: HTMLElement): () => void {
         }
 
         const drawSeedLabel = () => {
-            const label = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${layers.length}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
+            const label = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
             const pad = 10
             sketch.push()
             sketch.textAlign(sketch.LEFT, sketch.TOP)
@@ -279,7 +289,7 @@ export function mount(container: HTMLElement): () => void {
                 `seed${seed}`,
                 `grid${gridCount}`,
                 `foci${foci.length}`,
-                `stack${stackBase}to${Math.min(layers.length, stackBase + 1)}of${layers.length}`,
+                `stack${stackBase}to${Math.min(maxLayers, stackBase + 1)}of${maxLayers}`,
                 `scale${gridScaleStep.toFixed(3)}`,
                 `dia${baseDiameterRatio.toFixed(3)}`,
                 `dstep${diameterStep.toFixed(3)}`,
@@ -348,9 +358,7 @@ export function mount(container: HTMLElement): () => void {
             const border = Math.min(width, height) * borderRatio
             const approxCell =
                 (Math.min(width, height) - border * 2) / divisions
-            const maxDiameterRatio = Math.max(
-                ...layers.map(layer => layer.diameterRatio),
-            )
+            const maxDiameterRatio = Math.max(...diameterRatios)
             const radiusPad =
                 approxCell * maxDiameterRatio * 0.5 * maxOutlineWobble * 1.03
             const inset = border + radiusPad
@@ -359,22 +367,15 @@ export function mount(container: HTMLElement): () => void {
             const cellX = baseExtentX / divisions
             const cellY = baseExtentY / divisions
             const maxScale = Math.max(
-                ...layers.map((_, index) => layerScale(index)),
+                ...diameterRatios.map((_, index) => layerScale(index)),
             )
 
             sketch.background(0, 0, 100)
 
             // Biggest discs first, then progressively smaller on top.
-            for (let i = layers.length - 1; i >= 0; i--) {
-                drawLayer(
-                    layers[i],
-                    i,
-                    inset,
-                    inset,
-                    cellX,
-                    cellY,
-                    maxScale,
-                )
+            // Each point supplies its own colour for that geometric step.
+            for (let i = maxLayers - 1; i >= 0; i--) {
+                drawGeometricLayer(i, inset, inset, cellX, cellY, maxScale)
             }
 
             drawSeedLabel()
