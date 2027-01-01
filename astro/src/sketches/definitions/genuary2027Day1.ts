@@ -8,14 +8,15 @@ type Layer = {
     hue: number
     saturation: number
     brightness: number
+    alpha: number
 }
 
-/** Genuary 2027 Day 1 — stacked circle grids, largest drawn first. */
+/** Genuary 2027 Day 1 — stacked circle grids expanding from top-left. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 
     // Start from the base 6×6, then each layer grows only slightly.
-    // Drawn back-to-front: biggest first, smallest on top (no transparency).
+    // Drawn back-to-front: biggest first, smallest on top.
     const layers: Layer[] = [
         {
             count: 6,
@@ -23,6 +24,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 350,
             saturation: 42,
             brightness: 78,
+            alpha: 0.88,
         },
         {
             count: 6,
@@ -30,6 +32,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 205,
             saturation: 48,
             brightness: 72,
+            alpha: 0.88,
         },
         {
             count: 6,
@@ -37,6 +40,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 8,
             saturation: 64,
             brightness: 82,
+            alpha: 0.88,
         },
         {
             count: 6,
@@ -44,6 +48,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 18,
             saturation: 58,
             brightness: 86,
+            alpha: 0.88,
         },
         {
             count: 6,
@@ -51,11 +56,13 @@ export function mount(container: HTMLElement): () => void {
             hue: 28,
             saturation: 22,
             brightness: 94,
+            alpha: 0.88,
         },
     ]
 
     // Each step makes the grid extent slightly larger than the base.
     const gridScaleStep = 0.04
+    const marginRatio = 0.06
 
     const instance = new p5(sketch => {
         const fit = () => {
@@ -67,14 +74,21 @@ export function mount(container: HTMLElement): () => void {
 
         const drawLayer = (layer: Layer, scale: number) => {
             const { width, height } = sketch
-            const baseExtent = Math.min(width, height) * 0.86
+            const margin = Math.min(width, height) * marginRatio
+            // Fixed top-left origin so growth expands toward bottom-right.
+            const originX = margin
+            const originY = margin
+            const baseExtent = Math.min(width, height) - margin * 2
             const extent = baseExtent * scale
-            const originX = (width - extent) / 2
-            const originY = (height - extent) / 2
             const cell = extent / (layer.count - 1 || 1)
             const diameter = cell * layer.diameterRatio
 
-            sketch.fill(layer.hue, layer.saturation, layer.brightness)
+            sketch.fill(
+                layer.hue,
+                layer.saturation,
+                layer.brightness,
+                layer.alpha,
+            )
 
             for (let row = 0; row < layer.count; row++) {
                 for (let col = 0; col < layer.count; col++) {
