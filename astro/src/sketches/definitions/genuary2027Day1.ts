@@ -43,6 +43,10 @@ export function mount(container: HTMLElement): () => void {
         let diameterStep = 0.005
         let layers: Layer[] = []
         let foci: Focus[] = []
+        /** Per grid point: how many layers to draw (n or n+1). */
+        let pointDepth: Uint8Array = new Uint8Array(0)
+        /** Base stack depth n; some points use n+1. */
+        let stackBase = 3
 
         let pressStartedAt = 0
         let holdTimer: ReturnType<typeof setTimeout> | null = null
@@ -79,7 +83,20 @@ export function mount(container: HTMLElement): () => void {
             baseDiameterRatio = sketch.random(diameterMin, diameterMax)
             diameterStep = sketch.random(0.003, 0.008)
 
-            layers = PALETTE.map((swatch, index) => ({
+            // 3–5 geometric layers; colours sampled with replacement + shuffled
+            // so stacks can read "red red yellow" etc.
+            const layerTotal = Math.floor(sketch.random(3, 6))
+            const colourOrder = Array.from({ length: layerTotal }, () => {
+                return PALETTE[Math.floor(sketch.random(PALETTE.length))]
+            })
+            for (let i = colourOrder.length - 1; i > 0; i--) {
+                const j = Math.floor(sketch.random(i + 1))
+                const tmp = colourOrder[i]
+                colourOrder[i] = colourOrder[j]
+                colourOrder[j] = tmp
+            }
+
+            layers = colourOrder.map((swatch, index) => ({
                 count: gridCount,
                 diameterRatio: baseDiameterRatio + index * diameterStep,
                 hue: swatch.hue,
@@ -87,6 +104,22 @@ export function mount(container: HTMLElement): () => void {
                 brightness: swatch.brightness,
                 alpha,
             }))
+
+            // Most points draw n layers; some draw n+1 (capped at layerTotal).
+            stackBase = Math.max(2, layerTotal - 1)
+            if (layerTotal > 3 && sketch.random() < 0.45) {
+                stackBase = layerTotal - 2
+            }
+            pointDepth = new Uint8Array(gridCount * gridCount)
+            for (let row = 0; row < gridCount; row++) {
+                for (let col = 0; col < gridCount; col++) {
+                    const extra = sketch.random() < 0.42 ? 1 : 0
+                    pointDepth[row * gridCount + col] = Math.min(
+                        layerTotal,
+                        stackBase + extra,
+                    )
+                }
+            }
 
             foci = pickFoci(gridCount)
         }
@@ -189,6 +222,10 @@ export function mount(container: HTMLElement): () => void {
 
             for (let row = 0; row < layer.count; row++) {
                 for (let col = 0; col < layer.count; col++) {
+                    // Depth d draws the d largest layers (highest indices).
+                    const depth = pointDepth[row * gridCount + col] ?? layers.length
+                    if (layerIndex < layers.length - depth) continue
+
                     const focus = nearestFocus(col, row)
                     const baseX = originX + col * cellX
                     const baseY = originY + row * cellY
@@ -213,7 +250,7 @@ export function mount(container: HTMLElement): () => void {
         }
 
         const drawSeedLabel = () => {
-            const label = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
+            const label = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${layers.length}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
             const pad = 10
             sketch.push()
             sketch.textAlign(sketch.LEFT, sketch.TOP)
@@ -242,6 +279,7 @@ export function mount(container: HTMLElement): () => void {
                 `seed${seed}`,
                 `grid${gridCount}`,
                 `foci${foci.length}`,
+                `stack${stackBase}to${Math.min(layers.length, stackBase + 1)}of${layers.length}`,
                 `scale${gridScaleStep.toFixed(3)}`,
                 `dia${baseDiameterRatio.toFixed(3)}`,
                 `dstep${diameterStep.toFixed(3)}`,
