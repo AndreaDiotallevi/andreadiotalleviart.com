@@ -419,13 +419,79 @@ export function mount(container: HTMLElement): () => void {
                 ...diameterRatios.map((_, index) => layerScale(index)),
             )
 
-            sketch.background(0, 0, 100)
+            drawFocusInvertField(width, height, inset, inset, cellX, cellY)
 
             // Biggest discs first, then progressively smaller on top.
             // Each point supplies its own colour for that geometric step.
             for (let i = maxLayers - 1; i >= 0; i--) {
                 drawGeometricLayer(i, inset, inset, cellX, cellY, maxScale)
             }
+        }
+
+        /**
+         * Background wash: RGB-invert each focus colour, soften toward white,
+         * then inverse-distance lerp those hues across the canvas.
+         */
+        const drawFocusInvertField = (
+            width: number,
+            height: number,
+            originX: number,
+            originY: number,
+            cellX: number,
+            cellY: number,
+        ) => {
+            if (!foci.length) {
+                sketch.background(0, 0, 100)
+                return
+            }
+
+            const soft = 0.3
+            const inverted = foci.map(focus => {
+                const c = sketch.color(
+                    focus.colour.hue,
+                    focus.colour.saturation,
+                    focus.colour.brightness,
+                )
+                const r = 255 - sketch.red(c)
+                const g = 255 - sketch.green(c)
+                const b = 255 - sketch.blue(c)
+                return {
+                    r: r * soft + 255 * (1 - soft),
+                    g: g * soft + 255 * (1 - soft),
+                    b: b * soft + 255 * (1 - soft),
+                    x: originX + focus.col * cellX,
+                    y: originY + focus.row * cellY,
+                }
+            })
+
+            const step = Math.max(
+                4,
+                Math.floor(Math.min(cellX, cellY, width, height) / 5),
+            )
+
+            sketch.push()
+            sketch.colorMode(sketch.RGB, 255)
+            sketch.noStroke()
+            for (let y = 0; y < height; y += step) {
+                for (let x = 0; x < width; x += step) {
+                    let wr = 0
+                    let wg = 0
+                    let wb = 0
+                    let wSum = 0
+                    for (const sample of inverted) {
+                        const dx = x + step * 0.5 - sample.x
+                        const dy = y + step * 0.5 - sample.y
+                        const w = 1 / (dx * dx + dy * dy + 1)
+                        wr += sample.r * w
+                        wg += sample.g * w
+                        wb += sample.b * w
+                        wSum += w
+                    }
+                    sketch.fill(wr / wSum, wg / wSum, wb / wSum)
+                    sketch.rect(x, y, step + 1, step + 1)
+                }
+            }
+            sketch.pop()
         }
     }, container)
 
