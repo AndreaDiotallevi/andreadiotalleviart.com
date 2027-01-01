@@ -22,12 +22,6 @@ type PointStack = {
      * geometric layers. Index 0 = smallest of those, last = largest/back.
      */
     colours: Swatch[]
-    /**
-     * Focus index used for homothety pin. Usually the nearest (home) focus;
-     * occasionally a different one so a stack "belongs" one place but flows
-     * toward another.
-     */
-    followFocusIndex: number
 }
 
 /** Core yellow / red / blue palette (also used for focus dominants). */
@@ -230,21 +224,10 @@ export function mount(container: HTMLElement): () => void {
                 for (let col = 0; col < gridCols; col++) {
                     const extra = sketch.random() < 0.42 ? 1 : 0
                     const depth = Math.min(maxLayers, stackBase + extra)
-                    const home = nearestFocus(col, row)
-                    const homeIndex = Math.max(0, foci.indexOf(home))
-                    // Sometimes follow another focus while keeping home colours.
-                    let followFocusIndex = homeIndex
-                    if (foci.length > 1 && sketch.random() < 0.14) {
-                        followFocusIndex = Math.floor(sketch.random(foci.length))
-                        if (followFocusIndex === homeIndex) {
-                            followFocusIndex =
-                                (followFocusIndex + 1) % foci.length
-                        }
-                    }
+                    const dominant = nearestFocus(col, row).colour
                     pointStacks.push({
                         depth,
-                        colours: buildPointColours(depth, home.colour),
-                        followFocusIndex,
+                        colours: buildPointColours(depth, dominant),
                     })
                 }
             }
@@ -569,9 +552,7 @@ export function mount(container: HTMLElement): () => void {
             sketch.colorMode(sketch.RGB, 255, 255, 255, 1)
             for (let row = 0; row < gridRows; row++) {
                 for (let col = 0; col < gridCols; col++) {
-                    const stack = pointStacks[row * gridCols + col]
-                    const focus =
-                        foci[stack?.followFocusIndex] ?? nearestFocus(col, row)
+                    const focus = nearestFocus(col, row)
                     const baseX = originX + col * cellX
                     const baseY = originY + row * cellY
                     const focusX = originX + focus.col * cellX
@@ -635,15 +616,14 @@ export function mount(container: HTMLElement): () => void {
                         alpha,
                     )
 
-                    const focus =
-                        foci[stack.followFocusIndex] ?? nearestFocus(col, row)
+                    const focus = nearestFocus(col, row)
                     const baseX = originX + col * cell
                     const baseY = originY + row * cell
                     const focusX = originX + focus.col * cell
                     const focusY = originY + focus.row * cell
 
-                    // Pin at follow-focus (usually home; sometimes another).
-                    // Away from that pin, slight scale creates visible diffs.
+                    // Pin at foci: all layers share that point.
+                    // Away from the focus, slight scale creates visible diffs.
                     const x = focusX + (baseX - focusX) * scale
                     const y = focusY + (baseY - focusY) * scale
 
