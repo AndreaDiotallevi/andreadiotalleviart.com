@@ -323,11 +323,7 @@ export function mount(container: HTMLElement): () => void {
             return { r: wr / wSum, g: wg / wSum, b: wb / wSum }
         }
 
-        /**
-         * Dotted field lines along each point's homothety axis. Colour biased
-         * like disc stacks (favor focus hue, not locked to it). Segments skip
-         * sometimes so the dashes feel broken / organic.
-         */
+        /* Homothety field lines — disabled for now; uncomment fn + call in draw to restore.
         const drawHomothetyFieldLines = (
             originX: number,
             originY: number,
@@ -460,6 +456,7 @@ export function mount(container: HTMLElement): () => void {
             sketch.pop()
             sketch.noStroke()
         }
+        */
 
         /**
          * One soft ground shadow per stack, cast away from the nearest focus
@@ -677,7 +674,7 @@ export function mount(container: HTMLElement): () => void {
 
             const washSamples = buildWashSamples(inset, inset, cellX, cellY)
             drawFocusInvertField(width, height, washSamples)
-            drawHomothetyFieldLines(inset, inset, cellX, cellY)
+            // drawHomothetyFieldLines(inset, inset, cellX, cellY)
             drawFocusAwareGroundShadows(
                 inset,
                 inset,
