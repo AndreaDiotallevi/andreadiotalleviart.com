@@ -20,7 +20,7 @@ export function mount(container: HTMLElement): () => void {
     // Yellow / red / blue only.
     const layers: Layer[] = [
         {
-            count: 6,
+            count: 12,
             diameterRatio: 0.54,
             hue: 55,
             saturation: 85,
@@ -28,7 +28,7 @@ export function mount(container: HTMLElement): () => void {
             alpha: 0.86,
         },
         {
-            count: 6,
+            count: 12,
             diameterRatio: 0.545,
             hue: 8,
             saturation: 82,
@@ -36,7 +36,7 @@ export function mount(container: HTMLElement): () => void {
             alpha: 0.86,
         },
         {
-            count: 6,
+            count: 12,
             diameterRatio: 0.55,
             hue: 220,
             saturation: 70,
@@ -44,7 +44,7 @@ export function mount(container: HTMLElement): () => void {
             alpha: 0.86,
         },
         {
-            count: 6,
+            count: 12,
             diameterRatio: 0.555,
             hue: 50,
             saturation: 80,
@@ -52,7 +52,7 @@ export function mount(container: HTMLElement): () => void {
             alpha: 0.86,
         },
         {
-            count: 6,
+            count: 12,
             diameterRatio: 0.56,
             hue: 355,
             saturation: 78,
