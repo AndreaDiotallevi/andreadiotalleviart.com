@@ -386,28 +386,47 @@ export function mount(container: HTMLElement): () => void {
                         0.4,
                     )
 
-                    // Irregular dotted spoke: short dashes, occasional gaps.
+                    // Per-line dash scale (not global per seed).
+                    const lineDashN = sketch.noise(col * 0.53, row * 0.61, 41.2)
+                    const lineGapN = sketch.noise(col * 0.47, row * 0.71, 52.8)
+                    const lineDash = Math.max(
+                        2,
+                        cell * sketch.map(lineDashN, 0, 1, 0.045, 0.2),
+                    )
+                    const lineGap = Math.max(
+                        2,
+                        cell * sketch.map(lineGapN, 0, 1, 0.06, 0.22),
+                    )
+
+                    // Irregular dotted spoke: dashes, occasional gaps.
                     let d = 0
                     let stepIndex = 0
                     while (d < len) {
-                        const dashN = sketch.noise(
-                            col * 0.37,
-                            row * 0.41,
-                            stepIndex * 0.55 + 3.2,
+                        const jitter = sketch.map(
+                            sketch.noise(
+                                col * 0.37,
+                                row * 0.41,
+                                stepIndex * 0.55 + 3.2,
+                            ),
+                            0,
+                            1,
+                            0.82,
+                            1.18,
                         )
-                        const gapN = sketch.noise(
-                            col * 0.29,
-                            row * 0.33,
-                            stepIndex * 0.61 + 8.7,
-                        )
-                        const dash = Math.max(
-                            2,
-                            cell * sketch.map(dashN, 0, 1, 0.06, 0.14),
-                        )
-                        const gap = Math.max(
-                            2,
-                            cell * sketch.map(gapN, 0, 1, 0.07, 0.18),
-                        )
+                        const dash = lineDash * jitter
+                        const gap =
+                            lineGap *
+                            sketch.map(
+                                sketch.noise(
+                                    col * 0.29,
+                                    row * 0.33,
+                                    stepIndex * 0.61 + 8.7,
+                                ),
+                                0,
+                                1,
+                                0.85,
+                                1.2,
+                            )
 
                         // Skip some dashes (and occasionally a longer break).
                         const skipRoll = sketch.noise(
@@ -426,7 +445,10 @@ export function mount(container: HTMLElement): () => void {
                             d += dash + gap
                         } else if (skipRoll < 0.1) {
                             // Longer missing segment.
-                            d += dash + gap * sketch.map(skipRoll, 0, 0.1, 2.8, 1.6)
+                            d +=
+                                dash +
+                                gap *
+                                    sketch.map(skipRoll, 0, 0.1, 2.8, 1.6)
                         } else {
                             d += dash + gap
                         }
