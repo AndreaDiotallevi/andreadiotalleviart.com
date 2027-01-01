@@ -20,7 +20,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 210,
             saturation: 18,
             brightness: 92,
-            alpha: 0.55,
+            alpha: 0.92,
         },
         {
             cols: 10,
@@ -28,7 +28,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 345,
             saturation: 55,
             brightness: 78,
-            alpha: 0.4,
+            alpha: 0.9,
         },
         {
             cols: 16,
@@ -36,7 +36,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 28,
             saturation: 70,
             brightness: 88,
-            alpha: 0.35,
+            alpha: 0.88,
         },
         {
             cols: 28,
@@ -44,7 +44,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 165,
             saturation: 45,
             brightness: 70,
-            alpha: 0.28,
+            alpha: 0.86,
         },
         {
             cols: 48,
@@ -52,7 +52,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 255,
             saturation: 35,
             brightness: 60,
-            alpha: 0.22,
+            alpha: 0.84,
         },
     ]
 
@@ -64,7 +64,7 @@ export function mount(container: HTMLElement): () => void {
             sketch.redraw()
         }
 
-        const drawGrid = (layer: Layer) => {
+        const drawGrid = (layer: Layer, layerIndex: number) => {
             const { width, height } = sketch
             const cell = Math.min(width, height) / layer.cols
             const diameter = cell * layer.diameterRatio
@@ -82,9 +82,16 @@ export function mount(container: HTMLElement): () => void {
 
             for (let row = 0; row < rows; row++) {
                 for (let col = 0; col < cols; col++) {
+                    const n = sketch.noise(
+                        col * 0.18,
+                        row * 0.18,
+                        layerIndex * 0.37,
+                    )
+                    const spacing = cell * sketch.map(n, 0, 1, 0.96, 1.04)
+
                     sketch.circle(
-                        offsetX + col * cell,
-                        offsetY + row * cell,
+                        offsetX + col * spacing,
+                        offsetY + row * spacing,
                         diameter,
                     )
                 }
@@ -97,6 +104,7 @@ export function mount(container: HTMLElement): () => void {
             sketch.colorMode(sketch.HSB, 360, 100, 100, 1)
             sketch.noStroke()
             sketch.noLoop()
+            sketch.noiseSeed(2027)
             fit()
             observer = new ResizeObserver(() => fit())
             observer.observe(container)
@@ -104,8 +112,8 @@ export function mount(container: HTMLElement): () => void {
 
         sketch.draw = () => {
             sketch.background(0, 0, 100)
-            for (const layer of layers) {
-                drawGrid(layer)
+            for (let i = 0; i < layers.length; i++) {
+                drawGrid(layers[i], i)
             }
         }
     }, container)
