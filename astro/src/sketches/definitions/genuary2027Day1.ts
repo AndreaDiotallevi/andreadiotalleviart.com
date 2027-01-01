@@ -24,7 +24,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 350,
             saturation: 42,
             brightness: 78,
-            alpha: 0.88,
+            alpha: 0.96,
         },
         {
             count: 6,
@@ -32,7 +32,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 205,
             saturation: 48,
             brightness: 72,
-            alpha: 0.88,
+            alpha: 0.96,
         },
         {
             count: 6,
@@ -40,7 +40,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 8,
             saturation: 64,
             brightness: 82,
-            alpha: 0.88,
+            alpha: 0.96,
         },
         {
             count: 6,
@@ -48,7 +48,7 @@ export function mount(container: HTMLElement): () => void {
             hue: 18,
             saturation: 58,
             brightness: 86,
-            alpha: 0.88,
+            alpha: 0.96,
         },
         {
             count: 6,
@@ -56,13 +56,14 @@ export function mount(container: HTMLElement): () => void {
             hue: 28,
             saturation: 22,
             brightness: 94,
-            alpha: 0.88,
+            alpha: 0.96,
         },
     ]
 
     // Each step makes the grid extent slightly larger than the base.
     const gridScaleStep = 0.04
     const marginRatio = 0.06
+    const outlinePoints = 28
 
     const instance = new p5(sketch => {
         const fit = () => {
@@ -72,7 +73,36 @@ export function mount(container: HTMLElement): () => void {
             sketch.redraw()
         }
 
-        const drawLayer = (layer: Layer, scale: number) => {
+        /** Imperfect, unique "hand-painted" disc for each grid point. */
+        const drawPaintedCircle = (
+            cx: number,
+            cy: number,
+            diameter: number,
+            seedX: number,
+            seedY: number,
+            seedZ: number,
+        ) => {
+            const baseRadius = diameter / 2
+            sketch.beginShape()
+            for (let i = 0; i <= outlinePoints; i++) {
+                const t = i / outlinePoints
+                const angle = t * sketch.TWO_PI
+                const n = sketch.noise(
+                    seedX + Math.cos(angle) * 0.55,
+                    seedY + Math.sin(angle) * 0.55,
+                    seedZ,
+                )
+                const wobble = sketch.map(n, 0, 1, 0.86, 1.12)
+                const radius = baseRadius * wobble
+                sketch.curveVertex(
+                    cx + Math.cos(angle) * radius,
+                    cy + Math.sin(angle) * radius,
+                )
+            }
+            sketch.endShape(sketch.CLOSE)
+        }
+
+        const drawLayer = (layer: Layer, scale: number, layerIndex: number) => {
             const { width, height } = sketch
             const margin = Math.min(width, height) * marginRatio
             // Fixed top-left origin so growth expands toward bottom-right.
@@ -92,10 +122,13 @@ export function mount(container: HTMLElement): () => void {
 
             for (let row = 0; row < layer.count; row++) {
                 for (let col = 0; col < layer.count; col++) {
-                    sketch.circle(
+                    drawPaintedCircle(
                         originX + col * cell,
                         originY + row * cell,
                         diameter,
+                        col * 1.7 + 10,
+                        row * 1.7 + 20,
+                        layerIndex * 3.1 + 5,
                     )
                 }
             }
@@ -107,6 +140,7 @@ export function mount(container: HTMLElement): () => void {
             sketch.colorMode(sketch.HSB, 360, 100, 100, 1)
             sketch.noStroke()
             sketch.noLoop()
+            sketch.noiseSeed(2027)
             fit()
             observer = new ResizeObserver(() => fit())
             observer.observe(container)
@@ -118,7 +152,7 @@ export function mount(container: HTMLElement): () => void {
             // Biggest grid/circles first, then progressively smaller on top.
             for (let i = layers.length - 1; i >= 0; i--) {
                 const scale = 1 + i * gridScaleStep
-                drawLayer(layers[i], scale)
+                drawLayer(layers[i], scale, i)
             }
         }
     }, container)
