@@ -16,7 +16,7 @@ export function mount(container: HTMLElement): () => void {
     const layers: Layer[] = [
         {
             cols: 6,
-            diameterRatio: 0.82,
+            diameterRatio: 0.52,
             hue: 210,
             saturation: 18,
             brightness: 92,
@@ -24,7 +24,7 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             cols: 10,
-            diameterRatio: 0.7,
+            diameterRatio: 0.48,
             hue: 345,
             saturation: 55,
             brightness: 78,
@@ -32,7 +32,7 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             cols: 16,
-            diameterRatio: 0.55,
+            diameterRatio: 0.44,
             hue: 28,
             saturation: 70,
             brightness: 88,
@@ -40,7 +40,7 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             cols: 28,
-            diameterRatio: 0.42,
+            diameterRatio: 0.4,
             hue: 165,
             saturation: 45,
             brightness: 70,
@@ -48,7 +48,7 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             cols: 48,
-            diameterRatio: 0.3,
+            diameterRatio: 0.36,
             hue: 255,
             saturation: 35,
             brightness: 60,
@@ -103,7 +103,7 @@ export function mount(container: HTMLElement): () => void {
         }
 
         sketch.draw = () => {
-            sketch.background(18, 8, 12)
+            sketch.background(0, 0, 100)
             for (const layer of layers) {
                 drawGrid(layer)
             }
