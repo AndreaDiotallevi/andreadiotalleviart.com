@@ -336,13 +336,11 @@ export function mount(container: HTMLElement): () => void {
             if (!foci.length) return
 
             const cell = Math.min(cellX, cellY)
-            const dash = Math.max(2.5, cell * 0.12)
-            const gap = dash * 0.85
-            const weight = Math.max(1, cell * 0.018)
+            const spacing = Math.max(4, cell * 0.16)
+            const dotR = Math.max(1.1, cell * 0.028)
 
             sketch.push()
-            sketch.strokeWeight(weight)
-            sketch.strokeCap(sketch.ROUND)
+            sketch.noStroke()
 
             for (let row = 0; row < gridCount; row++) {
                 for (let col = 0; col < gridCount; col++) {
@@ -359,30 +357,21 @@ export function mount(container: HTMLElement): () => void {
                     const ux = dx / len
                     const uy = dy / len
 
-                    sketch.stroke(
+                    sketch.fill(
                         focus.colour.hue,
                         focus.colour.saturation,
                         focus.colour.brightness,
-                        0.4,
+                        0.42,
                     )
 
-                    // Dotted spoke: grid point → focus.
-                    let d = 0
-                    while (d < len) {
-                        const d1 = Math.min(d + dash, len)
-                        sketch.line(
-                            baseX + ux * d,
-                            baseY + uy * d,
-                            baseX + ux * d1,
-                            baseY + uy * d1,
-                        )
-                        d += dash + gap
+                    // Clear dotted spoke: discrete dots, grid point → focus.
+                    for (let d = 0; d <= len; d += spacing) {
+                        sketch.circle(baseX + ux * d, baseY + uy * d, dotR * 2)
                     }
                 }
             }
 
             sketch.pop()
-            sketch.noStroke()
         }
 
         /**
