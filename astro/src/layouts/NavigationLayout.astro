@@ -46,7 +46,7 @@ const footerLinks = [
     class={`flex flex-col ${fullScreen ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"} ${darkTheme ? "bg-[#38444c] text-white" : "bg-white text-gray-800"}`}
 >
     <header
-        class={`sticky top-0 flex items-center justify-center w-full min-w-[320px] h-20 shrink-0 ${darkTheme ? "bg-[#38444c]" : "bg-white"} z-50`}
+        class={`${fullScreen ? "hidden" : ""} fixed top-0 flex items-center justify-center w-full min-w-[320px] h-20 ${darkTheme ? "bg-[#38444c] bg-opacity-70 backdrop-blur-md" : "bg-white bg-opacity-70 backdrop-blur-md"} z-50`}
     >
         <div
             class="max-w-screen-xl mx-auto flex items-center justify-between w-full px-4"
@@ -147,7 +147,7 @@ const footerLinks = [
         <a href="/terms-and-conditions" class="mb-4 font-bold">Terms &amp; Conditions</a>
     </div>
 
-    <main class={fullScreen ? "relative min-h-0 flex-1 overflow-hidden" : "flex-grow pb-12 md:pb-16"}>
+    <main class={fullScreen ? "relative min-h-0 flex-1 overflow-hidden" : "flex-grow pt-[80px] pb-12 md:pb-16"}>
         <slot />
     </main>
 
