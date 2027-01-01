@@ -267,6 +267,61 @@ export function mount(container: HTMLElement): () => void {
             )
         }
 
+        type WashSample = {
+            r: number
+            g: number
+            b: number
+            x: number
+            y: number
+        }
+
+        const buildWashSamples = (
+            originX: number,
+            originY: number,
+            cellX: number,
+            cellY: number,
+        ): WashSample[] => {
+            const soft = 0.3
+            return foci.map(focus => {
+                const c = sketch.color(
+                    focus.colour.hue,
+                    focus.colour.saturation,
+                    focus.colour.brightness,
+                )
+                const r = 255 - sketch.red(c)
+                const g = 255 - sketch.green(c)
+                const b = 255 - sketch.blue(c)
+                return {
+                    r: r * soft + 255 * (1 - soft),
+                    g: g * soft + 255 * (1 - soft),
+                    b: b * soft + 255 * (1 - soft),
+                    x: originX + focus.col * cellX,
+                    y: originY + focus.row * cellY,
+                }
+            })
+        }
+
+        const sampleWashRgb = (
+            samples: WashSample[],
+            x: number,
+            y: number,
+        ) => {
+            let wr = 0
+            let wg = 0
+            let wb = 0
+            let wSum = 0
+            for (const sample of samples) {
+                const dx = x - sample.x
+                const dy = y - sample.y
+                const w = 1 / (dx * dx + dy * dy + 1)
+                wr += sample.r * w
+                wg += sample.g * w
+                wb += sample.b * w
+                wSum += w
+            }
+            return { r: wr / wSum, g: wg / wSum, b: wb / wSum }
+        }
+
         const drawGeometricLayer = (
             layerIndex: number,
             originX: number,
@@ -274,6 +329,7 @@ export function mount(container: HTMLElement): () => void {
             cellX: number,
             cellY: number,
             maxScale: number,
+            washSamples: WashSample[],
         ) => {
             const circleNoise = sketch.noise(layerIndex * 0.41, 22.7)
             const scale = layerScale(layerIndex) / maxScale
@@ -289,12 +345,6 @@ export function mount(container: HTMLElement): () => void {
                     if (layerIndex < firstLayer) continue
 
                     const swatch = stack.colours[layerIndex - firstLayer]
-                    sketch.fill(
-                        swatch.hue,
-                        swatch.saturation,
-                        swatch.brightness,
-                        alpha,
-                    )
 
                     const focus = nearestFocus(col, row)
                     const baseX = originX + col * cellX
@@ -307,6 +357,40 @@ export function mount(container: HTMLElement): () => void {
                     const x = focusX + (baseX - focusX) * scale
                     const y = focusY + (baseY - focusY) * scale
 
+                    // Contact occlusion on the disc below, tinted by local wash.
+                    if (layerIndex < maxLayers - 1 && washSamples.length) {
+                        const awayX = baseX - focusX
+                        const awayY = baseY - focusY
+                        const awayLen = Math.hypot(awayX, awayY) || 1
+                        const offset = diameter * 0.018
+                        const sx = x + (awayX / awayLen) * offset
+                        const sy = y + (awayY / awayLen) * offset
+                        const wash = sampleWashRgb(washSamples, x, y)
+                        sketch.push()
+                        sketch.colorMode(sketch.RGB, 255, 255, 255, 1)
+                        sketch.fill(
+                            wash.r * 0.52,
+                            wash.g * 0.52,
+                            wash.b * 0.52,
+                            0.2,
+                        )
+                        drawPaintedCircle(
+                            sx,
+                            sy,
+                            diameter * 1.07,
+                            col * 1.7 + 40,
+                            row * 1.7 + 50,
+                            layerIndex * 3.1 + 17,
+                        )
+                        sketch.pop()
+                    }
+
+                    sketch.fill(
+                        swatch.hue,
+                        swatch.saturation,
+                        swatch.brightness,
+                        alpha,
+                    )
                     drawPaintedCircle(
                         x,
                         y,
@@ -419,52 +503,37 @@ export function mount(container: HTMLElement): () => void {
                 ...diameterRatios.map((_, index) => layerScale(index)),
             )
 
-            drawFocusInvertField(width, height, inset, inset, cellX, cellY)
+            const washSamples = buildWashSamples(inset, inset, cellX, cellY)
+            drawFocusInvertField(width, height, washSamples)
 
             // Biggest discs first, then progressively smaller on top.
             // Each point supplies its own colour for that geometric step.
             for (let i = maxLayers - 1; i >= 0; i--) {
-                drawGeometricLayer(i, inset, inset, cellX, cellY, maxScale)
+                drawGeometricLayer(
+                    i,
+                    inset,
+                    inset,
+                    cellX,
+                    cellY,
+                    maxScale,
+                    washSamples,
+                )
             }
         }
 
         /**
-         * Background wash: RGB-invert each focus colour, soften toward white,
-         * then inverse-distance lerp those hues across the canvas.
-         * Computed on a low-res buffer and scaled up so the blend looks smooth
-         * (avoids the blocky rect grid).
+         * Background wash from precomputed inverted focus samples.
+         * Low-res buffer, scaled up for a smooth blend.
          */
         const drawFocusInvertField = (
             width: number,
             height: number,
-            originX: number,
-            originY: number,
-            cellX: number,
-            cellY: number,
+            washSamples: WashSample[],
         ) => {
-            if (!foci.length) {
+            if (!washSamples.length) {
                 sketch.background(0, 0, 100)
                 return
             }
-
-            const soft = 0.3
-            const inverted = foci.map(focus => {
-                const c = sketch.color(
-                    focus.colour.hue,
-                    focus.colour.saturation,
-                    focus.colour.brightness,
-                )
-                const r = 255 - sketch.red(c)
-                const g = 255 - sketch.green(c)
-                const b = 255 - sketch.blue(c)
-                return {
-                    r: r * soft + 255 * (1 - soft),
-                    g: g * soft + 255 * (1 - soft),
-                    b: b * soft + 255 * (1 - soft),
-                    x: originX + focus.col * cellX,
-                    y: originY + focus.row * cellY,
-                }
-            })
 
             const scaleDown = 6
             const bw = Math.max(2, Math.ceil(width / scaleDown))
@@ -479,23 +548,11 @@ export function mount(container: HTMLElement): () => void {
                 const py = (iy + 0.5) * sy
                 for (let ix = 0; ix < bw; ix++) {
                     const px = (ix + 0.5) * sx
-                    let wr = 0
-                    let wg = 0
-                    let wb = 0
-                    let wSum = 0
-                    for (const sample of inverted) {
-                        const dx = px - sample.x
-                        const dy = py - sample.y
-                        const w = 1 / (dx * dx + dy * dy + 1)
-                        wr += sample.r * w
-                        wg += sample.g * w
-                        wb += sample.b * w
-                        wSum += w
-                    }
+                    const wash = sampleWashRgb(washSamples, px, py)
                     const i = (iy * bw + ix) * 4
-                    field.pixels[i] = wr / wSum
-                    field.pixels[i + 1] = wg / wSum
-                    field.pixels[i + 2] = wb / wSum
+                    field.pixels[i] = wash.r
+                    field.pixels[i + 1] = wash.g
+                    field.pixels[i + 2] = wash.b
                     field.pixels[i + 3] = 255
                 }
             }
@@ -503,7 +560,6 @@ export function mount(container: HTMLElement): () => void {
 
             sketch.push()
             sketch.imageMode(sketch.CORNER)
-            // Bilinear upsample → smooth wash instead of visible colour squares.
             sketch.image(field, 0, 0, width, height)
             sketch.pop()
             field.remove()
