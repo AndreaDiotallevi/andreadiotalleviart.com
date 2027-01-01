@@ -527,11 +527,43 @@ export function mount(container: HTMLElement): () => void {
         }
         */
 
+        type Pt = { x: number; y: number }
+
+        /** Keep the half-plane closer to site `s` than rival `o` (Voronoi). */
+        const clipToHalfPlane = (poly: Pt[], s: Pt, o: Pt): Pt[] => {
+            if (poly.length === 0) return poly
+            const mx = (s.x + o.x) * 0.5
+            const my = (s.y + o.y) * 0.5
+            const nx = o.x - s.x
+            const ny = o.y - s.y
+            const inside = (p: Pt) => (p.x - mx) * nx + (p.y - my) * ny <= 1e-9
+
+            const out: Pt[] = []
+            for (let i = 0; i < poly.length; i++) {
+                const cur = poly[i]
+                const prev = poly[(i + poly.length - 1) % poly.length]
+                const curIn = inside(cur)
+                const prevIn = inside(prev)
+                if (curIn !== prevIn) {
+                    const dx = cur.x - prev.x
+                    const dy = cur.y - prev.y
+                    const denom = dx * nx + dy * ny
+                    const t =
+                        Math.abs(denom) < 1e-12
+                            ? 0
+                            : ((mx - prev.x) * nx + (my - prev.y) * ny) / denom
+                    out.push({ x: prev.x + t * dx, y: prev.y + t * dy })
+                }
+                if (curIn) out.push(cur)
+            }
+            return out
+        }
+
         /**
-         * Soft background discs at each focus, coloured by the focus dominant
-         * and sized so disc area tracks that focus's Voronoi share of the canvas.
+         * Soft filled Voronoi cell for each focus — the exact canvas region
+         * that focus owns — coloured by the focus dominant.
          */
-        const drawFocusInfluenceDiscs = (
+        const drawFocusInfluenceRegions = (
             originX: number,
             originY: number,
             cell: number,
@@ -540,43 +572,39 @@ export function mount(container: HTMLElement): () => void {
         ) => {
             if (!foci.length) return
 
-            const counts = new Array(foci.length).fill(0)
-            for (let row = 0; row < gridRows; row++) {
-                for (let col = 0; col < gridCols; col++) {
-                    const focus = nearestFocus(col, row)
-                    const idx = foci.indexOf(focus)
-                    if (idx >= 0) counts[idx]++
-                }
-            }
-
-            const total = Math.max(1, gridCols * gridRows)
-            const canvasArea = Math.max(1, width * height)
+            const sites: Pt[] = foci.map(focus => ({
+                x: originX + focus.col * cell,
+                y: originY + focus.row * cell,
+            }))
+            const canvasBounds: Pt[] = [
+                { x: 0, y: 0 },
+                { x: width, y: 0 },
+                { x: width, y: height },
+                { x: 0, y: height },
+            ]
 
             sketch.push()
             sketch.noStroke()
             for (let i = 0; i < foci.length; i++) {
-                const focus = foci[i]
-                const share = counts[i] / total
-                // π r² ∝ influence area → diameter scales with √share.
-                const discArea = share * canvasArea * 0.62
-                const diameter = 2 * Math.sqrt(discArea / Math.PI)
-                const cx = originX + focus.col * cell
-                const cy = originY + focus.row * cell
+                let poly = canvasBounds
+                for (let j = 0; j < sites.length; j++) {
+                    if (j === i) continue
+                    poly = clipToHalfPlane(poly, sites[i], sites[j])
+                }
+                if (poly.length < 3) continue
 
+                const focus = foci[i]
                 sketch.fill(
                     focus.colour.hue,
                     focus.colour.saturation,
                     focus.colour.brightness,
                     0.34,
                 )
-                drawPaintedCircle(
-                    cx,
-                    cy,
-                    diameter,
-                    focus.col * 2.3 + 41,
-                    focus.row * 2.3 + 53,
-                    17.4 + i * 2.1,
-                )
+                sketch.beginShape()
+                for (const p of poly) {
+                    sketch.vertex(p.x, p.y)
+                }
+                sketch.endShape(sketch.CLOSE)
             }
             sketch.pop()
         }
@@ -797,7 +825,7 @@ export function mount(container: HTMLElement): () => void {
                 cell,
             )
             drawFocusInvertField(width, height, washSamples)
-            drawFocusInfluenceDiscs(originX, originY, cell, width, height)
+            drawFocusInfluenceRegions(originX, originY, cell, width, height)
             // drawHomothetyFieldLines(originX, originY, cell, cell)
             drawFocusAwareGroundShadows(
                 originX,
