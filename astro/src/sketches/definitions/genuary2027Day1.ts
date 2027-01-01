@@ -46,7 +46,8 @@ export function mount(container: HTMLElement): () => void {
     const alpha = 0.86
 
     const instance = new p5(sketch => {
-        let seed = 0
+        let randomSeedValue = 0
+        let noiseSeedValue = 0
         let gridCount = 12
         let focusCount = 3
         let gridScaleStep = 0.015
@@ -106,10 +107,14 @@ export function mount(container: HTMLElement): () => void {
         }
 
         const buildVariation = () => {
-            // Fresh run seed on each generation; kept for display / filename.
-            seed = Math.floor(Math.random() * 1_000_000_000)
-            sketch.randomSeed(seed)
-            sketch.noiseSeed(seed)
+            // Fresh seeds each generation; sometimes shared, often independent.
+            randomSeedValue = Math.floor(Math.random() * 1_000_000_000)
+            noiseSeedValue =
+                Math.random() < 0.35
+                    ? randomSeedValue
+                    : Math.floor(Math.random() * 1_000_000_000)
+            sketch.randomSeed(randomSeedValue)
+            sketch.noiseSeed(noiseSeedValue)
 
             // Skew toward fewer points (bigger circles): 4–14, mostly low.
             gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
@@ -312,15 +317,15 @@ export function mount(container: HTMLElement): () => void {
         const updateSeedMeta = () => {
             const el = metaEl()
             if (!el) return
-            // Same value seeds both sketch.randomSeed and sketch.noiseSeed.
-            el.textContent = `random+noise seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
+            el.textContent = `random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
         }
 
         const saveSketchImage = () => {
             const filename = [
                 SKETCH_SLUG,
                 `${sketch.width}x${sketch.height}`,
-                `seed${seed}`,
+                `rand${randomSeedValue}`,
+                `noise${noiseSeedValue}`,
                 `grid${gridCount}`,
                 `foci${foci.length}`,
                 `stack${stackBase}to${Math.min(maxLayers, stackBase + 1)}of${maxLayers}`,
