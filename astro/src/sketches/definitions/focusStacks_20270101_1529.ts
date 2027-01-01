@@ -13,7 +13,7 @@ type Layer = {
 
 type Focus = { col: number; row: number }
 
-/** Focus Stacks snapshot (2027-01-01 15:29 Europe/Rome). */
+/** Focus Stacks v2 snapshot (2027-01-01 15:29 Europe/Rome). */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 

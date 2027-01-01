@@ -40,7 +40,7 @@ const RARE_GREEN: Swatch = { hue: 145, saturation: 62, brightness: 72 }
 const SKETCH_SLUG = "focusStacks_20270101_1832"
 const HOLD_SAVE_MS = 550
 
-/** Focus Stacks snapshot (2027-01-01 18:32) — stacked circle grids pinned at random foci. */
+/** Focus Stacks v4 snapshot (2027-01-01 18:32 Europe/Rome) — stacked circle grids pinned at random foci. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 

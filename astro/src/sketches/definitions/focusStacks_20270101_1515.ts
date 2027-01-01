@@ -11,7 +11,7 @@ type Layer = {
     alpha: number
 }
 
-/** Focus Stacks snapshot (2027-01-01 15:15 Europe/Rome). */
+/** Focus Stacks v1 snapshot (2027-01-01 15:15 Europe/Rome). */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 
