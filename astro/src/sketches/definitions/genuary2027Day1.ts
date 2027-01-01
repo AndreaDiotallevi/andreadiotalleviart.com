@@ -1,7 +1,7 @@
 import p5 from "p5"
 
 type Layer = {
-    /** Circles along one edge of the grid (6 => 6×6 points). */
+    /** Circles along one edge of the grid (12 => 12×12 points). */
     count: number
     /** Circle diameter as a fraction of cell size. */
     diameterRatio: number
@@ -11,11 +11,12 @@ type Layer = {
     alpha: number
 }
 
-/** Genuary 2027 Day 1 — stacked circle grids expanding from top-left. */
+type Focus = { col: number; row: number }
+
+/** Genuary 2027 Day 1 — stacked circle grids pinned at random foci. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 
-    // Start from the base 6×6, then each layer grows only slightly.
     // Drawn back-to-front: biggest first, smallest on top.
     // Yellow / red / blue only.
     const layers: Layer[] = [
@@ -61,18 +62,54 @@ export function mount(container: HTMLElement): () => void {
         },
     ]
 
-    // Each step makes the grid extent only slightly larger than the base.
+    const focusCount = 3
+    // Each step makes spacing from a focus only slightly larger.
     const gridScaleStep = 0.015
     const outlinePoints = 28
     const maxOutlineWobble = 1.12
     const borderRatio = 0.035
 
     const instance = new p5(sketch => {
+        let foci: Focus[] = []
+
         const fit = () => {
             const width = Math.max(1, Math.floor(container.clientWidth))
             const height = Math.max(1, Math.floor(container.clientHeight))
             sketch.resizeCanvas(width, height)
             sketch.redraw()
+        }
+
+        const pickFoci = (gridCount: number): Focus[] => {
+            const picked: Focus[] = []
+            const used = new Set<string>()
+
+            while (picked.length < focusCount) {
+                const col = Math.floor(sketch.random(gridCount))
+                const row = Math.floor(sketch.random(gridCount))
+                const key = `${col}:${row}`
+                if (used.has(key)) continue
+                used.add(key)
+                picked.push({ col, row })
+            }
+
+            return picked
+        }
+
+        const nearestFocus = (col: number, row: number): Focus => {
+            let best = foci[0]
+            let bestDist = Number.POSITIVE_INFINITY
+
+            for (const focus of foci) {
+                const dist =
+                    (focus.col - col) * (focus.col - col) +
+                    (focus.row - row) * (focus.row - row)
+                if (dist < bestDist) {
+                    bestDist = dist
+                    best = focus
+                }
+            }
+
+            return best
         }
 
         /** Imperfect, unique "hand-painted" disc for each grid point. */
@@ -119,8 +156,8 @@ export function mount(container: HTMLElement): () => void {
             layerIndex: number,
             originX: number,
             originY: number,
-            baseExtentX: number,
-            baseExtentY: number,
+            cellX: number,
+            cellY: number,
             maxScale: number,
         ) => {
             const circleNoise = sketch.noise(layerIndex * 0.41, 22.7)
@@ -128,11 +165,6 @@ export function mount(container: HTMLElement): () => void {
             const diameterRatio =
                 layer.diameterRatio *
                 sketch.map(circleNoise, 0, 1, 0.97, 1.03)
-
-            const extentX = baseExtentX * scale
-            const extentY = baseExtentY * scale
-            const cellX = extentX / (layer.count - 1 || 1)
-            const cellY = extentY / (layer.count - 1 || 1)
             const diameter = Math.min(cellX, cellY) * diameterRatio
 
             sketch.fill(
@@ -144,9 +176,20 @@ export function mount(container: HTMLElement): () => void {
 
             for (let row = 0; row < layer.count; row++) {
                 for (let col = 0; col < layer.count; col++) {
+                    const focus = nearestFocus(col, row)
+                    const baseX = originX + col * cellX
+                    const baseY = originY + row * cellY
+                    const focusX = originX + focus.col * cellX
+                    const focusY = originY + focus.row * cellY
+
+                    // Pin at foci: all layers share that point.
+                    // Away from the focus, slight scale creates visible diffs.
+                    const x = focusX + (baseX - focusX) * scale
+                    const y = focusY + (baseY - focusY) * scale
+
                     drawPaintedCircle(
-                        originX + col * cellX,
-                        originY + row * cellY,
+                        x,
+                        y,
                         diameter,
                         col * 1.7 + 10,
                         row * 1.7 + 20,
@@ -163,6 +206,8 @@ export function mount(container: HTMLElement): () => void {
             sketch.noStroke()
             sketch.noLoop()
             sketch.noiseSeed(2027)
+            sketch.randomSeed(2027)
+            foci = pickFoci(layers[0].count)
             fit()
             observer = new ResizeObserver(() => fit())
             observer.observe(container)
@@ -182,21 +227,23 @@ export function mount(container: HTMLElement): () => void {
             const inset = border + radiusPad
             const baseExtentX = Math.max(1, width - inset * 2)
             const baseExtentY = Math.max(1, height - inset * 2)
+            const cellX = baseExtentX / divisions
+            const cellY = baseExtentY / divisions
             const maxScale = Math.max(
                 ...layers.map((_, index) => layerScale(index)),
             )
 
             sketch.background(0, 0, 100)
 
-            // Biggest grid/circles first, then progressively smaller on top.
+            // Biggest discs first, then progressively smaller on top.
             for (let i = layers.length - 1; i >= 0; i--) {
                 drawLayer(
                     layers[i],
                     i,
                     inset,
                     inset,
-                    baseExtentX,
-                    baseExtentY,
+                    cellX,
+                    cellY,
                     maxScale,
                 )
             }
