@@ -1,7 +1,7 @@
 import p5 from "p5"
 
 type Layer = {
-    /** Circles along one edge of the grid (12 => 12×12 points). */
+    /** Circles along one edge of the grid. */
     count: number
     /** Circle diameter as a fraction of cell size. */
     diameterRatio: number
@@ -13,63 +13,30 @@ type Layer = {
 
 type Focus = { col: number; row: number }
 
+/** Fixed yellow / red / blue palette; geometry varies per seed. */
+const PALETTE = [
+    { hue: 55, saturation: 85, brightness: 95 },
+    { hue: 8, saturation: 82, brightness: 88 },
+    { hue: 220, saturation: 70, brightness: 78 },
+    { hue: 50, saturation: 80, brightness: 92 },
+    { hue: 355, saturation: 78, brightness: 86 },
+] as const
+
 /** Genuary 2027 Day 1 — stacked circle grids pinned at random foci. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 
-    // Drawn back-to-front: biggest first, smallest on top.
-    // Yellow / red / blue only.
-    const layers: Layer[] = [
-        {
-            count: 12,
-            diameterRatio: 0.54,
-            hue: 55,
-            saturation: 85,
-            brightness: 95,
-            alpha: 0.86,
-        },
-        {
-            count: 12,
-            diameterRatio: 0.545,
-            hue: 8,
-            saturation: 82,
-            brightness: 88,
-            alpha: 0.86,
-        },
-        {
-            count: 12,
-            diameterRatio: 0.55,
-            hue: 220,
-            saturation: 70,
-            brightness: 78,
-            alpha: 0.86,
-        },
-        {
-            count: 12,
-            diameterRatio: 0.555,
-            hue: 50,
-            saturation: 80,
-            brightness: 92,
-            alpha: 0.86,
-        },
-        {
-            count: 12,
-            diameterRatio: 0.56,
-            hue: 355,
-            saturation: 78,
-            brightness: 86,
-            alpha: 0.86,
-        },
-    ]
-
-    const focusCount = 3
-    // Each step makes spacing from a focus only slightly larger.
-    const gridScaleStep = 0.015
     const outlinePoints = 28
     const maxOutlineWobble = 1.12
     const borderRatio = 0.035
+    const alpha = 0.86
 
     const instance = new p5(sketch => {
+        let seed = 0
+        let gridCount = 12
+        let focusCount = 3
+        let gridScaleStep = 0.015
+        let layers: Layer[] = []
         let foci: Focus[] = []
 
         const fit = () => {
@@ -79,13 +46,38 @@ export function mount(container: HTMLElement): () => void {
             sketch.redraw()
         }
 
-        const pickFoci = (gridCount: number): Focus[] => {
+        const buildVariation = () => {
+            // Fresh run seed on each page load; kept for display / later recall.
+            seed = Math.floor(Math.random() * 1_000_000_000)
+            sketch.randomSeed(seed)
+            sketch.noiseSeed(seed)
+
+            gridCount = Math.floor(sketch.random(8, 17))
+            focusCount = Math.floor(sketch.random(2, 6))
+            gridScaleStep = sketch.random(0.008, 0.025)
+            const baseDiameterRatio = sketch.random(0.48, 0.58)
+            const diameterStep = sketch.random(0.003, 0.008)
+
+            layers = PALETTE.map((swatch, index) => ({
+                count: gridCount,
+                diameterRatio: baseDiameterRatio + index * diameterStep,
+                hue: swatch.hue,
+                saturation: swatch.saturation,
+                brightness: swatch.brightness,
+                alpha,
+            }))
+
+            foci = pickFoci(gridCount)
+        }
+
+        const pickFoci = (count: number): Focus[] => {
             const picked: Focus[] = []
             const used = new Set<string>()
+            const maxFoci = Math.min(focusCount, count * count)
 
-            while (picked.length < focusCount) {
-                const col = Math.floor(sketch.random(gridCount))
-                const row = Math.floor(sketch.random(gridCount))
+            while (picked.length < maxFoci) {
+                const col = Math.floor(sketch.random(count))
+                const row = Math.floor(sketch.random(count))
                 const key = `${col}:${row}`
                 if (used.has(key)) continue
                 used.add(key)
@@ -199,15 +191,29 @@ export function mount(container: HTMLElement): () => void {
             }
         }
 
+        const drawSeedLabel = () => {
+            const label = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  scale ${gridScaleStep.toFixed(3)}`
+            const pad = 10
+            sketch.push()
+            sketch.textAlign(sketch.LEFT, sketch.TOP)
+            sketch.textSize(Math.max(11, Math.min(sketch.width, sketch.height) * 0.018))
+            sketch.noStroke()
+            // Soft plate so the label stays readable on any layer colour.
+            sketch.fill(0, 0, 100, 0.72)
+            const tw = sketch.textWidth(label)
+            sketch.rect(pad - 4, pad - 4, tw + 8, sketch.textAscent() + sketch.textDescent() + 6, 4)
+            sketch.fill(0, 0, 20, 0.9)
+            sketch.text(label, pad, pad)
+            sketch.pop()
+        }
+
         sketch.setup = () => {
             sketch.createCanvas(1, 1)
             sketch.pixelDensity(Math.min(2, window.devicePixelRatio || 1))
             sketch.colorMode(sketch.HSB, 360, 100, 100, 1)
             sketch.noStroke()
             sketch.noLoop()
-            sketch.noiseSeed(2027)
-            sketch.randomSeed(2027)
-            foci = pickFoci(layers[0].count)
+            buildVariation()
             fit()
             observer = new ResizeObserver(() => fit())
             observer.observe(container)
@@ -215,7 +221,7 @@ export function mount(container: HTMLElement): () => void {
 
         sketch.draw = () => {
             const { width, height } = sketch
-            const divisions = layers[0].count - 1
+            const divisions = Math.max(1, gridCount - 1)
             const border = Math.min(width, height) * borderRatio
             const approxCell =
                 (Math.min(width, height) - border * 2) / divisions
@@ -247,6 +253,8 @@ export function mount(container: HTMLElement): () => void {
                     maxScale,
                 )
             }
+
+            drawSeedLabel()
         }
     }, container)
 
