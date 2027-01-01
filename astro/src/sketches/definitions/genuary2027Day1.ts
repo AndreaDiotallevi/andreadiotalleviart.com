@@ -275,11 +275,6 @@ export function mount(container: HTMLElement): () => void {
             y: number
         }
 
-        // Warm paper white — invert wash lerps toward this, not pure RGB white.
-        const paperR = 252
-        const paperG = 248
-        const paperB = 239
-
         const buildWashSamples = (
             originX: number,
             originY: number,
@@ -297,9 +292,9 @@ export function mount(container: HTMLElement): () => void {
                 const g = 255 - sketch.green(c)
                 const b = 255 - sketch.blue(c)
                 return {
-                    r: r * soft + paperR * (1 - soft),
-                    g: g * soft + paperG * (1 - soft),
-                    b: b * soft + paperB * (1 - soft),
+                    r: r * soft + 255 * (1 - soft),
+                    g: g * soft + 255 * (1 - soft),
+                    b: b * soft + 255 * (1 - soft),
                     x: originX + focus.col * cellX,
                     y: originY + focus.row * cellY,
                 }
@@ -411,6 +406,12 @@ export function mount(container: HTMLElement): () => void {
                     if (layerIndex < firstLayer) continue
 
                     const swatch = stack.colours[layerIndex - firstLayer]
+                    sketch.fill(
+                        swatch.hue,
+                        swatch.saturation,
+                        swatch.brightness,
+                        alpha,
+                    )
 
                     const focus = nearestFocus(col, row)
                     const baseX = originX + col * cellX
@@ -423,20 +424,6 @@ export function mount(container: HTMLElement): () => void {
                     const x = focusX + (baseX - focusX) * scale
                     const y = focusY + (baseY - focusY) * scale
 
-                    // Light pigment soak: uneven value inside the disc.
-                    const soak = sketch.noise(
-                        col * 0.37 + 3.1,
-                        row * 0.37 + 8.4,
-                        layerIndex * 1.7 + 2,
-                    )
-                    sketch.fill(
-                        swatch.hue,
-                        swatch.saturation *
-                            sketch.map(soak, 0, 1, 0.92, 1.04),
-                        swatch.brightness *
-                            sketch.map(soak, 0, 1, 0.94, 1.03),
-                        alpha,
-                    )
                     drawPaintedCircle(
                         x,
                         y,
@@ -445,38 +432,6 @@ export function mount(container: HTMLElement): () => void {
                         row * 1.7 + 20,
                         layerIndex * 3.1 + 5,
                     )
-
-                    // Soft mottling flecks (absorbed paint, not stickers).
-                    const flecks = 2 + Math.floor(soak * 2)
-                    for (let f = 0; f < flecks; f++) {
-                        const fx = sketch.noise(
-                            col * 1.1,
-                            row * 0.9,
-                            layerIndex + f * 2.3,
-                        )
-                        const fy = sketch.noise(
-                            col * 0.8,
-                            row * 1.2,
-                            layerIndex + f * 3.1 + 5,
-                        )
-                        const ox = sketch.map(fx, 0, 1, -0.22, 0.22) * diameter
-                        const oy = sketch.map(fy, 0, 1, -0.22, 0.22) * diameter
-                        sketch.fill(
-                            swatch.hue,
-                            swatch.saturation * 0.9,
-                            swatch.brightness *
-                                sketch.map(fx, 0, 1, 0.86, 1.05),
-                            0.07,
-                        )
-                        drawPaintedCircle(
-                            x + ox,
-                            y + oy,
-                            diameter * sketch.map(fy, 0, 1, 0.22, 0.45),
-                            col * 2.2 + f,
-                            row * 2.2 + f,
-                            layerIndex * 4.1 + f * 7,
-                        )
-                    }
                 }
             }
         }
@@ -597,13 +552,11 @@ export function mount(container: HTMLElement): () => void {
             for (let i = maxLayers - 1; i >= 0; i--) {
                 drawGeometricLayer(i, inset, inset, cellX, cellY, maxScale)
             }
-
-            drawPaperTooth(width, height)
         }
 
         /**
          * Background wash from precomputed inverted focus samples.
-         * Low-res buffer, scaled up for a smooth blend; fibre grain in the wash.
+         * Low-res buffer, scaled up for a smooth blend.
          */
         const drawFocusInvertField = (
             width: number,
@@ -611,7 +564,7 @@ export function mount(container: HTMLElement): () => void {
             washSamples: WashSample[],
         ) => {
             if (!washSamples.length) {
-                sketch.background(40, 6, 97)
+                sketch.background(0, 0, 100)
                 return
             }
 
@@ -629,24 +582,10 @@ export function mount(container: HTMLElement): () => void {
                 for (let ix = 0; ix < bw; ix++) {
                     const px = (ix + 0.5) * sx
                     const wash = sampleWashRgb(washSamples, px, py)
-                    // Stronger pulp/fibre in the wash than the final tooth pass.
-                    const grain =
-                        (sketch.noise(ix * 0.55, iy * 0.55, 2.2) - 0.5) * 16
-                    const fibre =
-                        (sketch.noise(ix * 0.12 + iy * 0.03, 19.4) - 0.5) * 10
-                    const delta = grain + fibre
                     const i = (iy * bw + ix) * 4
-                    field.pixels[i] = sketch.constrain(wash.r + delta, 0, 255)
-                    field.pixels[i + 1] = sketch.constrain(
-                        wash.g + delta * 0.92,
-                        0,
-                        255,
-                    )
-                    field.pixels[i + 2] = sketch.constrain(
-                        wash.b + delta * 0.85,
-                        0,
-                        255,
-                    )
+                    field.pixels[i] = wash.r
+                    field.pixels[i + 1] = wash.g
+                    field.pixels[i + 2] = wash.b
                     field.pixels[i + 3] = 255
                 }
             }
@@ -657,48 +596,6 @@ export function mount(container: HTMLElement): () => void {
             sketch.image(field, 0, 0, width, height)
             sketch.pop()
             field.remove()
-        }
-
-        /** Fine shared paper tooth over wash, shadows, and discs. */
-        const drawPaperTooth = (width: number, height: number) => {
-            const scaleDown = 3
-            const bw = Math.max(2, Math.ceil(width / scaleDown))
-            const bh = Math.max(2, Math.ceil(height / scaleDown))
-            const tooth = sketch.createGraphics(bw, bh)
-            tooth.pixelDensity(1)
-            tooth.loadPixels()
-
-            for (let iy = 0; iy < bh; iy++) {
-                for (let ix = 0; ix < bw; ix++) {
-                    const n = sketch.noise(ix * 0.85, iy * 0.85, 7.1)
-                    const fibre = sketch.noise(
-                        ix * 0.18 + iy * 0.04,
-                        iy * 0.05,
-                        11.6,
-                    )
-                    const v = sketch.map(
-                        n * 0.62 + fibre * 0.38,
-                        0,
-                        1,
-                        228,
-                        255,
-                    )
-                    const i = (iy * bw + ix) * 4
-                    tooth.pixels[i] = v
-                    tooth.pixels[i + 1] = v * 0.995
-                    tooth.pixels[i + 2] = v * 0.98
-                    tooth.pixels[i + 3] = 255
-                }
-            }
-            tooth.updatePixels()
-
-            sketch.push()
-            sketch.blendMode(sketch.MULTIPLY)
-            sketch.imageMode(sketch.CORNER)
-            sketch.image(tooth, 0, 0, width, height)
-            sketch.pop()
-            sketch.blendMode(sketch.BLEND)
-            tooth.remove()
         }
     }, container)
 
