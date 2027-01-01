@@ -84,6 +84,10 @@ Resources:
                         - "http://localhost:4321/auth/callback"
                 - !If
                     - IsStaging
+                    - "https://deploy-preview-95--andreadiotalleviart.netlify.app/auth/callback"
+                    - !Ref AWS::NoValue
+                - !If
+                    - IsStaging
                     - "https://cursor-genuary-2027-01-2886--andreadiotalleviart.netlify.app/auth/callback"
                     - !Ref AWS::NoValue
             LogoutURLs:
@@ -94,6 +98,10 @@ Resources:
                         - IsStaging
                         - "https://staging--andreadiotalleviart.netlify.app"
                         - "http://localhost:4321"
+                - !If
+                    - IsStaging
+                    - "https://deploy-preview-95--andreadiotalleviart.netlify.app"
+                    - !Ref AWS::NoValue
                 - !If
                     - IsStaging
                     - "https://cursor-genuary-2027-01-2886--andreadiotalleviart.netlify.app"
