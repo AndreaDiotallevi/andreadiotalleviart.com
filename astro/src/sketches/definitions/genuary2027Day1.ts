@@ -22,6 +22,9 @@ const PALETTE = [
     { hue: 355, saturation: 78, brightness: 86 },
 ] as const
 
+const SKETCH_SLUG = "genuary2027Day1"
+const HOLD_SAVE_MS = 550
+
 /** Genuary 2027 Day 1 — stacked circle grids pinned at random foci. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
@@ -36,8 +39,15 @@ export function mount(container: HTMLElement): () => void {
         let gridCount = 12
         let focusCount = 3
         let gridScaleStep = 0.015
+        let baseDiameterRatio = 0.54
+        let diameterStep = 0.005
         let layers: Layer[] = []
         let foci: Focus[] = []
+
+        let pressStartedAt = 0
+        let holdTimer: ReturnType<typeof setTimeout> | null = null
+        let holdSaved = false
+        let ignoreNextClick = false
 
         const fit = () => {
             const width = Math.max(1, Math.floor(container.clientWidth))
@@ -46,17 +56,28 @@ export function mount(container: HTMLElement): () => void {
             sketch.redraw()
         }
 
+        const clearHoldTimer = () => {
+            if (holdTimer !== null) {
+                clearTimeout(holdTimer)
+                holdTimer = null
+            }
+        }
+
         const buildVariation = () => {
-            // Fresh run seed on each page load; kept for display / later recall.
+            // Fresh run seed on each generation; kept for display / filename.
             seed = Math.floor(Math.random() * 1_000_000_000)
             sketch.randomSeed(seed)
             sketch.noiseSeed(seed)
 
-            gridCount = Math.floor(sketch.random(8, 17))
-            focusCount = Math.floor(sketch.random(2, 6))
+            // Skew toward fewer points (bigger circles): 4–14, mostly low.
+            gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
+            focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
             gridScaleStep = sketch.random(0.008, 0.025)
-            const baseDiameterRatio = sketch.random(0.48, 0.58)
-            const diameterStep = sketch.random(0.003, 0.008)
+            // Slightly larger discs when the grid is sparse.
+            const diameterMin = gridCount <= 7 ? 0.52 : 0.48
+            const diameterMax = gridCount <= 7 ? 0.64 : 0.58
+            baseDiameterRatio = sketch.random(diameterMin, diameterMax)
+            diameterStep = sketch.random(0.003, 0.008)
 
             layers = PALETTE.map((swatch, index) => ({
                 count: gridCount,
@@ -192,19 +213,75 @@ export function mount(container: HTMLElement): () => void {
         }
 
         const drawSeedLabel = () => {
-            const label = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  scale ${gridScaleStep.toFixed(3)}`
+            const label = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
             const pad = 10
             sketch.push()
             sketch.textAlign(sketch.LEFT, sketch.TOP)
-            sketch.textSize(Math.max(11, Math.min(sketch.width, sketch.height) * 0.018))
+            sketch.textSize(
+                Math.max(11, Math.min(sketch.width, sketch.height) * 0.018),
+            )
             sketch.noStroke()
-            // Soft plate so the label stays readable on any layer colour.
             sketch.fill(0, 0, 100, 0.72)
             const tw = sketch.textWidth(label)
-            sketch.rect(pad - 4, pad - 4, tw + 8, sketch.textAscent() + sketch.textDescent() + 6, 4)
+            sketch.rect(
+                pad - 4,
+                pad - 4,
+                tw + 8,
+                sketch.textAscent() + sketch.textDescent() + 6,
+                4,
+            )
             sketch.fill(0, 0, 20, 0.9)
             sketch.text(label, pad, pad)
             sketch.pop()
+        }
+
+        const saveSketchImage = () => {
+            const filename = [
+                SKETCH_SLUG,
+                `${sketch.width}x${sketch.height}`,
+                `seed${seed}`,
+                `grid${gridCount}`,
+                `foci${foci.length}`,
+                `scale${gridScaleStep.toFixed(3)}`,
+                `dia${baseDiameterRatio.toFixed(3)}`,
+                `dstep${diameterStep.toFixed(3)}`,
+            ].join("_")
+
+            sketch.saveCanvas(filename, "png")
+        }
+
+        const regenerate = () => {
+            buildVariation()
+            sketch.redraw()
+        }
+
+        const onPressStart = () => {
+            pressStartedAt = performance.now()
+            holdSaved = false
+            clearHoldTimer()
+            holdTimer = setTimeout(() => {
+                holdSaved = true
+                ignoreNextClick = true
+                saveSketchImage()
+            }, HOLD_SAVE_MS)
+        }
+
+        const onPressEnd = () => {
+            clearHoldTimer()
+            const elapsed = performance.now() - pressStartedAt
+            if (holdSaved) return
+            if (ignoreNextClick) {
+                ignoreNextClick = false
+                return
+            }
+            if (elapsed < HOLD_SAVE_MS) {
+                regenerate()
+            }
+        }
+
+        const onPointerLeave = () => {
+            // Leaving mid-hold cancels save and does not reseed.
+            clearHoldTimer()
         }
 
         sketch.setup = () => {
@@ -217,6 +294,14 @@ export function mount(container: HTMLElement): () => void {
             fit()
             observer = new ResizeObserver(() => fit())
             observer.observe(container)
+
+            const canvas = sketch.canvas as HTMLCanvasElement
+            canvas.style.touchAction = "none"
+            canvas.style.cursor = "pointer"
+            canvas.addEventListener("pointerdown", onPressStart)
+            canvas.addEventListener("pointerup", onPressEnd)
+            canvas.addEventListener("pointercancel", clearHoldTimer)
+            canvas.addEventListener("pointerleave", onPointerLeave)
         }
 
         sketch.draw = () => {
