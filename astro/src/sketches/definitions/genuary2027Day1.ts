@@ -261,24 +261,22 @@ export function mount(container: HTMLElement): () => void {
 
         const drawSeedLabel = () => {
             const label = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
-            const pad = 10
+            // Bottom-left so it clears the fixed "Sketches" chrome link.
+            const pad = 12
             sketch.push()
-            sketch.textAlign(sketch.LEFT, sketch.TOP)
+            sketch.textAlign(sketch.LEFT, sketch.BOTTOM)
             sketch.textSize(
                 Math.max(11, Math.min(sketch.width, sketch.height) * 0.018),
             )
             sketch.noStroke()
-            sketch.fill(0, 0, 100, 0.72)
             const tw = sketch.textWidth(label)
-            sketch.rect(
-                pad - 4,
-                pad - 4,
-                tw + 8,
-                sketch.textAscent() + sketch.textDescent() + 6,
-                4,
-            )
+            const th = sketch.textAscent() + sketch.textDescent() + 6
+            const x = pad
+            const y = sketch.height - pad
+            sketch.fill(0, 0, 100, 0.72)
+            sketch.rect(x - 4, y - th + 2, tw + 8, th, 4)
             sketch.fill(0, 0, 20, 0.9)
-            sketch.text(label, pad, pad)
+            sketch.text(label, x, y)
             sketch.pop()
         }
 
