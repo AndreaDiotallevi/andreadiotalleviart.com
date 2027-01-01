@@ -37,10 +37,10 @@ const PALETTE: readonly Swatch[] = [
 const RARE_PINK: Swatch = { hue: 330, saturation: 72, brightness: 94 }
 const RARE_GREEN: Swatch = { hue: 145, saturation: 62, brightness: 72 }
 
-const SKETCH_SLUG = "genuary2027Day1"
+const SKETCH_SLUG = "focusStacks"
 const HOLD_SAVE_MS = 550
 
-/** Genuary 2027 Day 1 — stacked circle grids pinned at random foci. */
+/** Focus Stacks — stacked circle grids pinned at random foci. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 

@@ -1,22 +1,22 @@
 export type SketchMount = (container: HTMLElement) => () => void
 
 export const sketches = [
-    { slug: "genuary2027Day1", title: "Genuary 2027 — Day 1" },
+    { slug: "focusStacks", title: "Focus Stacks" },
     {
-        slug: "genuary2027Day1_20270101_1832",
-        title: "Genuary 2027 — Day 1 (saved 2027-01-01 18:32)",
+        slug: "focusStacks_20270101_1832",
+        title: "Focus Stacks (saved 2027-01-01 18:32)",
     },
     {
-        slug: "genuary2027Day1_20270101_1614",
-        title: "Genuary 2027 — Day 1 (saved 2027-01-01 16:14)",
+        slug: "focusStacks_20270101_1614",
+        title: "Focus Stacks (saved 2027-01-01 16:14)",
     },
     {
-        slug: "genuary2027Day1_20270101_1529",
-        title: "Genuary 2027 — Day 1 (saved 2027-01-01 15:29)",
+        slug: "focusStacks_20270101_1529",
+        title: "Focus Stacks (saved 2027-01-01 15:29)",
     },
     {
-        slug: "genuary2027Day1_20270101_1515",
-        title: "Genuary 2027 — Day 1 (saved 2027-01-01 15:15)",
+        slug: "focusStacks_20270101_1515",
+        title: "Focus Stacks (saved 2027-01-01 15:15)",
     },
     { slug: "circles", title: "Circles" },
     { slug: "fractals", title: "Fractals" },

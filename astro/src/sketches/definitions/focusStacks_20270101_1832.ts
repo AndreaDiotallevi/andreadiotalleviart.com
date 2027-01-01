@@ -37,10 +37,10 @@ const PALETTE: readonly Swatch[] = [
 const RARE_PINK: Swatch = { hue: 330, saturation: 72, brightness: 94 }
 const RARE_GREEN: Swatch = { hue: 145, saturation: 62, brightness: 72 }
 
-const SKETCH_SLUG = "genuary2027Day1_20270101_1614"
+const SKETCH_SLUG = "focusStacks_20270101_1832"
 const HOLD_SAVE_MS = 550
 
-/** Genuary 2027 Day 1 — stacked circle grids pinned at random foci. */
+/** Focus Stacks snapshot (2027-01-01 18:32) — stacked circle grids pinned at random foci. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 
@@ -419,13 +419,94 @@ export function mount(container: HTMLElement): () => void {
                 ...diameterRatios.map((_, index) => layerScale(index)),
             )
 
-            sketch.background(0, 0, 100)
+            drawFocusInvertField(width, height, inset, inset, cellX, cellY)
 
             // Biggest discs first, then progressively smaller on top.
             // Each point supplies its own colour for that geometric step.
             for (let i = maxLayers - 1; i >= 0; i--) {
                 drawGeometricLayer(i, inset, inset, cellX, cellY, maxScale)
             }
+        }
+
+        /**
+         * Background wash: RGB-invert each focus colour, soften toward white,
+         * then inverse-distance lerp those hues across the canvas.
+         * Computed on a low-res buffer and scaled up so the blend looks smooth
+         * (avoids the blocky rect grid).
+         */
+        const drawFocusInvertField = (
+            width: number,
+            height: number,
+            originX: number,
+            originY: number,
+            cellX: number,
+            cellY: number,
+        ) => {
+            if (!foci.length) {
+                sketch.background(0, 0, 100)
+                return
+            }
+
+            const soft = 0.3
+            const inverted = foci.map(focus => {
+                const c = sketch.color(
+                    focus.colour.hue,
+                    focus.colour.saturation,
+                    focus.colour.brightness,
+                )
+                const r = 255 - sketch.red(c)
+                const g = 255 - sketch.green(c)
+                const b = 255 - sketch.blue(c)
+                return {
+                    r: r * soft + 255 * (1 - soft),
+                    g: g * soft + 255 * (1 - soft),
+                    b: b * soft + 255 * (1 - soft),
+                    x: originX + focus.col * cellX,
+                    y: originY + focus.row * cellY,
+                }
+            })
+
+            const scaleDown = 6
+            const bw = Math.max(2, Math.ceil(width / scaleDown))
+            const bh = Math.max(2, Math.ceil(height / scaleDown))
+            const field = sketch.createGraphics(bw, bh)
+            field.pixelDensity(1)
+            field.loadPixels()
+
+            const sx = width / bw
+            const sy = height / bh
+            for (let iy = 0; iy < bh; iy++) {
+                const py = (iy + 0.5) * sy
+                for (let ix = 0; ix < bw; ix++) {
+                    const px = (ix + 0.5) * sx
+                    let wr = 0
+                    let wg = 0
+                    let wb = 0
+                    let wSum = 0
+                    for (const sample of inverted) {
+                        const dx = px - sample.x
+                        const dy = py - sample.y
+                        const w = 1 / (dx * dx + dy * dy + 1)
+                        wr += sample.r * w
+                        wg += sample.g * w
+                        wb += sample.b * w
+                        wSum += w
+                    }
+                    const i = (iy * bw + ix) * 4
+                    field.pixels[i] = wr / wSum
+                    field.pixels[i + 1] = wg / wSum
+                    field.pixels[i + 2] = wb / wSum
+                    field.pixels[i + 3] = 255
+                }
+            }
+            field.updatePixels()
+
+            sketch.push()
+            sketch.imageMode(sketch.CORNER)
+            // Bilinear upsample → smooth wash instead of visible colour squares.
+            sketch.image(field, 0, 0, width, height)
+            sketch.pop()
+            field.remove()
         }
     }, container)
 
