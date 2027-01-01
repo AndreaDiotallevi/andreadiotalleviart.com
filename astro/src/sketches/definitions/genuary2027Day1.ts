@@ -115,14 +115,17 @@ export function mount(container: HTMLElement): () => void {
             gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
             focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
             gridScaleStep = sketch.random(0.008, 0.025)
-            // Diameter as a fraction of cell spacing. ~1.0 ⇒ neighbours almost
-            // touch; bias still favors mid sizes, but some seeds pack tight.
+            // Diameter as a fraction of cell spacing:
+            // <1 open/gapped, ~1 nearly touching, >1 overlapping.
             const packRoll = sketch.random()
-            if (packRoll < 0.22) {
-                // Tight: circles nearly touching (wobble may kiss/overlap).
-                baseDiameterRatio = sketch.random(0.88, 0.98)
-            } else if (packRoll < 0.55) {
-                baseDiameterRatio = sketch.random(0.68, 0.86)
+            if (packRoll < 0.18) {
+                // Overlap: discs clearly cover neighbours.
+                baseDiameterRatio = sketch.random(1.05, 1.28)
+            } else if (packRoll < 0.38) {
+                // Tight / kissing (wobble may push into light overlap).
+                baseDiameterRatio = sketch.random(0.9, 1.04)
+            } else if (packRoll < 0.65) {
+                baseDiameterRatio = sketch.random(0.68, 0.88)
             } else {
                 baseDiameterRatio = sketch.random(
                     gridCount <= 7 ? 0.5 : 0.46,
