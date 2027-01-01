@@ -55,6 +55,8 @@ export function mount(container: HTMLElement): () => void {
         let gridCount = 12
         let focusCount = 3
         let gridScaleStep = 0.015
+        /** Extra pull far from foci (0 = uniform; higher ⇒ crossings at edges). */
+        let distanceRamp = 0
         let baseDiameterRatio = 0.54
         let diameterStep = 0.005
         /** Shared geometric layer count (diameters / homothety steps). */
@@ -127,7 +129,19 @@ export function mount(container: HTMLElement): () => void {
             // Skew toward fewer points (bigger circles): 4–14, mostly low.
             gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
             focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
-            gridScaleStep = sketch.random(0.008, 0.025)
+            // Mostly mild gravity; sometimes bold enough that inner discs
+            // can cross neighbouring stacks (esp. far from the focus).
+            const gravityRoll = sketch.random()
+            if (gravityRoll < 0.22) {
+                gridScaleStep = sketch.random(0.09, 0.2)
+                distanceRamp = sketch.random(0.55, 1.25)
+            } else if (gravityRoll < 0.45) {
+                gridScaleStep = sketch.random(0.035, 0.07)
+                distanceRamp = sketch.random(0.25, 0.7)
+            } else {
+                gridScaleStep = sketch.random(0.008, 0.028)
+                distanceRamp = sketch.random(0, 0.35)
+            }
             // Neighbour pack from the outermost disc (cell-relative).
             const packRoll = sketch.random()
             let outerDiameterRatio = 0.7
@@ -267,6 +281,26 @@ export function mount(container: HTMLElement): () => void {
             )
         }
 
+        /**
+         * Homothety scale toward nearest focus. Amplifies pull with distance
+         * so far points can cross neighbours while pins stay nested.
+         */
+        const homothetyScale = (
+            layerIndex: number,
+            col: number,
+            row: number,
+            maxScale: number,
+        ) => {
+            const base = layerScale(layerIndex) / maxScale
+            const focus = nearestFocus(col, row)
+            const dist = Math.hypot(col - focus.col, row - focus.row)
+            const maxDist = Math.max(1, Math.hypot(gridCount - 1, gridCount - 1))
+            const t = dist / maxDist
+            const ramp = 1 + distanceRamp * t * t
+            const pull = (1 - base) * ramp
+            return Math.max(0.04, 1 - pull)
+        }
+
         type WashSample = {
             r: number
             g: number
@@ -338,7 +372,6 @@ export function mount(container: HTMLElement): () => void {
 
             const bottomIndex = maxLayers - 1
             const circleNoise = sketch.noise(bottomIndex * 0.41, 22.7)
-            const scale = layerScale(bottomIndex) / maxScale
             const diameter =
                 Math.min(cellX, cellY) *
                 diameterRatios[bottomIndex] *
@@ -353,6 +386,12 @@ export function mount(container: HTMLElement): () => void {
                     const baseY = originY + row * cellY
                     const focusX = originX + focus.col * cellX
                     const focusY = originY + focus.row * cellY
+                    const scale = homothetyScale(
+                        bottomIndex,
+                        col,
+                        row,
+                        maxScale,
+                    )
                     const x = focusX + (baseX - focusX) * scale
                     const y = focusY + (baseY - focusY) * scale
 
@@ -393,7 +432,6 @@ export function mount(container: HTMLElement): () => void {
             maxScale: number,
         ) => {
             const circleNoise = sketch.noise(layerIndex * 0.41, 22.7)
-            const scale = layerScale(layerIndex) / maxScale
             const diameterRatio =
                 diameterRatios[layerIndex] *
                 sketch.map(circleNoise, 0, 1, 0.97, 1.03)
@@ -419,8 +457,13 @@ export function mount(container: HTMLElement): () => void {
                     const focusX = originX + focus.col * cellX
                     const focusY = originY + focus.row * cellY
 
-                    // Pin at foci: all layers share that point.
-                    // Away from the focus, slight scale creates visible diffs.
+                    // Pin at foci; distance ramp can pull far stacks across neighbours.
+                    const scale = homothetyScale(
+                        layerIndex,
+                        col,
+                        row,
+                        maxScale,
+                    )
                     const x = focusX + (baseX - focusX) * scale
                     const y = focusY + (baseY - focusY) * scale
 
@@ -442,7 +485,7 @@ export function mount(container: HTMLElement): () => void {
         const updateSeedMeta = () => {
             const el = metaEl()
             if (!el) return
-            el.textContent = `random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
+            el.textContent = `random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  ramp ${distanceRamp.toFixed(2)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
         }
 
         const saveSketchImage = () => {
@@ -455,6 +498,7 @@ export function mount(container: HTMLElement): () => void {
                 `foci${foci.length}`,
                 `stack${stackBase}to${Math.min(maxLayers, stackBase + 1)}of${maxLayers}`,
                 `scale${gridScaleStep.toFixed(3)}`,
+                `ramp${distanceRamp.toFixed(2)}`,
                 `dia${baseDiameterRatio.toFixed(3)}`,
                 `dstep${diameterStep.toFixed(3)}`,
             ].join("_")
