@@ -128,7 +128,7 @@ export function mount(container: HTMLElement): () => void {
             // Skew toward fewer points (bigger circles): 4–14, mostly low.
             gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
             focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
-            gridScaleStep = sketch.random(0.008, 0.025)
+
             // Neighbour pack from the outermost disc (cell-relative).
             const packRoll = sketch.random()
             let outerDiameterRatio = 0.7
@@ -142,10 +142,25 @@ export function mount(container: HTMLElement): () => void {
                 outerDiameterRatio = sketch.random(0.48, 0.64)
             }
 
-            // Stacked discs with a mild first→last size span (pulled back
-            // from the stronger contrast pass).
-            maxLayers = Math.floor(sketch.random(3, 7))
-            const layerSpan = sketch.random(0.08, 0.22)
+            // Flow toward foci: stronger pull more often, but couple with more
+            // layers so the stack still reads as one connected shape (not
+            // a few separated rings).
+            const flowRoll = sketch.random()
+            let layerSpan = 0.14
+            if (flowRoll < 0.38) {
+                gridScaleStep = sketch.random(0.038, 0.072)
+                maxLayers = Math.floor(sketch.random(6, 10))
+                layerSpan = sketch.random(0.14, 0.28)
+            } else if (flowRoll < 0.72) {
+                gridScaleStep = sketch.random(0.022, 0.04)
+                maxLayers = Math.floor(sketch.random(5, 8))
+                layerSpan = sketch.random(0.1, 0.22)
+            } else {
+                gridScaleStep = sketch.random(0.012, 0.026)
+                maxLayers = Math.floor(sketch.random(4, 7))
+                layerSpan = sketch.random(0.08, 0.18)
+            }
+
             baseDiameterRatio = Math.max(0.2, outerDiameterRatio - layerSpan)
             diameterStep =
                 (outerDiameterRatio - baseDiameterRatio) /
@@ -155,8 +170,9 @@ export function mount(container: HTMLElement): () => void {
                 (_, index) => baseDiameterRatio + index * diameterStep,
             )
 
-            stackBase = Math.max(2, maxLayers - 1)
-            if (maxLayers > 3 && sketch.random() < 0.45) {
+            // Prefer drawing most layers so intermediates fill the morph.
+            stackBase = Math.max(3, maxLayers - 1)
+            if (maxLayers > 5 && sketch.random() < 0.3) {
                 stackBase = maxLayers - 2
             }
 
