@@ -116,37 +116,21 @@ export function mount(container: HTMLElement): () => void {
             sketch.randomSeed(randomSeedValue)
             sketch.noiseSeed(noiseSeedValue)
 
-            // Bias params so focus pins + homothety "gravity" read clearly
-            // more often (gaussian toward those sweet spots).
-            const gauss = (mean: number, sd: number, min: number, max: number) =>
-                sketch.constrain(sketch.randomGaussian(mean, sd), min, max)
-
-            // Mid grids: enough points to show the fan, not so dense it muddies.
-            gridCount = Math.floor(gauss(8.2, 2.0, 5, 13))
-
-            // Few foci (often 1–2) so each pin and its Voronoi pull stay obvious.
-            focusCount = Math.round(gauss(1.85, 0.75, 1, 3))
-            focusCount = Math.min(
-                focusCount,
-                gridCount + 1,
-                PALETTE.length,
-            )
-
-            // Stronger per-layer scale step ⇒ clearer collapse toward foci.
-            gridScaleStep = gauss(0.048, 0.016, 0.022, 0.085)
-
-            // Neighbour pack: prefer gaps/kiss so layer offsets stay visible;
-            // heavy overlap less often.
+            // Skew toward fewer points (bigger circles): 4–14, mostly low.
+            gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
+            focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
+            gridScaleStep = sketch.random(0.008, 0.025)
+            // Neighbour pack from the outermost disc (cell-relative).
             const packRoll = sketch.random()
             let outerDiameterRatio = 0.7
-            if (packRoll < 0.1) {
-                outerDiameterRatio = sketch.random(1.05, 1.22)
-            } else if (packRoll < 0.28) {
+            if (packRoll < 0.18) {
+                outerDiameterRatio = sketch.random(1.05, 1.28)
+            } else if (packRoll < 0.4) {
                 outerDiameterRatio = sketch.random(0.9, 1.04)
-            } else if (packRoll < 0.72) {
-                outerDiameterRatio = gauss(0.72, 0.08, 0.58, 0.88)
+            } else if (packRoll < 0.7) {
+                outerDiameterRatio = sketch.random(0.62, 0.86)
             } else {
-                outerDiameterRatio = gauss(0.52, 0.06, 0.42, 0.62)
+                outerDiameterRatio = sketch.random(0.48, 0.64)
             }
 
             // Stacked discs with a mild first→last size span (pulled back
@@ -203,31 +187,9 @@ export function mount(container: HTMLElement): () => void {
                 colourPool[j] = tmp
             }
 
-            const pickCoord = () => {
-                // Bias toward edges/corners so the fan spans more of the grid.
-                if (sketch.random() < 0.62) {
-                    const edge = Math.floor(sketch.random(4))
-                    const along = Math.floor(sketch.random(count))
-                    const inset = Math.floor(
-                        sketch.constrain(
-                            sketch.randomGaussian(0.15 * count, 0.12 * count),
-                            0,
-                            Math.max(0, count - 1),
-                        ),
-                    )
-                    if (edge === 0) return { col: inset, row: along }
-                    if (edge === 1) return { col: count - 1 - inset, row: along }
-                    if (edge === 2) return { col: along, row: inset }
-                    return { col: along, row: count - 1 - inset }
-                }
-                return {
-                    col: Math.floor(sketch.random(count)),
-                    row: Math.floor(sketch.random(count)),
-                }
-            }
-
             while (picked.length < maxFoci) {
-                const { col, row } = pickCoord()
+                const col = Math.floor(sketch.random(count))
+                const row = Math.floor(sketch.random(count))
                 const key = `${col}:${row}`
                 if (used.has(key)) continue
                 used.add(key)
