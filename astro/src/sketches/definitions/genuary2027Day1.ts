@@ -116,21 +116,21 @@ export function mount(container: HTMLElement): () => void {
             focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
             gridScaleStep = sketch.random(0.008, 0.025)
             // Diameter as a fraction of cell spacing:
-            // <1 open/gapped, ~1 nearly touching, >1 overlapping.
+            // small & open, mid, ~1 nearly touching, >1 overlapping.
             const packRoll = sketch.random()
-            if (packRoll < 0.18) {
+            if (packRoll < 0.16) {
                 // Overlap: discs clearly cover neighbours.
                 baseDiameterRatio = sketch.random(1.05, 1.28)
-            } else if (packRoll < 0.38) {
+            } else if (packRoll < 0.34) {
                 // Tight / kissing (wobble may push into light overlap).
                 baseDiameterRatio = sketch.random(0.9, 1.04)
-            } else if (packRoll < 0.65) {
-                baseDiameterRatio = sketch.random(0.68, 0.88)
+            } else if (packRoll < 0.55) {
+                baseDiameterRatio = sketch.random(0.62, 0.86)
+            } else if (packRoll < 0.78) {
+                baseDiameterRatio = sketch.random(0.4, 0.6)
             } else {
-                baseDiameterRatio = sketch.random(
-                    gridCount <= 7 ? 0.5 : 0.46,
-                    gridCount <= 7 ? 0.66 : 0.62,
-                )
+                // Sparse tiny discs with clear gaps.
+                baseDiameterRatio = sketch.random(0.22, 0.38)
             }
             diameterStep = sketch.random(0.003, 0.008)
 
