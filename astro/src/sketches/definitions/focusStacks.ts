@@ -324,6 +324,65 @@ export function mount(container: HTMLElement): () => void {
         }
 
         /**
+         * Field lines along each point's homothety axis (toward nearest focus),
+         * stroked with the RGB invert of the local wash colour.
+         */
+        const drawHomothetyFieldLines = (
+            originX: number,
+            originY: number,
+            cellX: number,
+            cellY: number,
+            washSamples: WashSample[],
+        ) => {
+            if (!washSamples.length || !foci.length) return
+
+            const cell = Math.min(cellX, cellY)
+            sketch.push()
+            sketch.colorMode(sketch.RGB, 255, 255, 255, 1)
+            sketch.strokeWeight(Math.max(1, cell * 0.018))
+
+            for (let row = 0; row < gridCount; row++) {
+                for (let col = 0; col < gridCount; col++) {
+                    const focus = nearestFocus(col, row)
+                    if (focus.col === col && focus.row === row) continue
+
+                    const baseX = originX + col * cellX
+                    const baseY = originY + row * cellY
+                    const focusX = originX + focus.col * cellX
+                    const focusY = originY + focus.row * cellY
+                    const dx = focusX - baseX
+                    const dy = focusY - baseY
+                    const len = Math.hypot(dx, dy) || 1
+                    const ux = dx / len
+                    const uy = dy / len
+
+                    // Segment along the pull direction (circles move toward focus).
+                    const reach = Math.min(len * 0.92, cell * 1.35)
+                    const x0 = baseX
+                    const y0 = baseY
+                    const x1 = baseX + ux * reach
+                    const y1 = baseY + uy * reach
+
+                    const wash = sampleWashRgb(
+                        washSamples,
+                        (x0 + x1) * 0.5,
+                        (y0 + y1) * 0.5,
+                    )
+                    sketch.stroke(
+                        255 - wash.r,
+                        255 - wash.g,
+                        255 - wash.b,
+                        0.34,
+                    )
+                    sketch.line(x0, y0, x1, y1)
+                }
+            }
+
+            sketch.pop()
+            sketch.noStroke()
+        }
+
+        /**
          * One soft ground shadow per stack, cast away from the nearest focus
          * and tinted by the local invert wash (focus-aware light).
          */
@@ -539,6 +598,7 @@ export function mount(container: HTMLElement): () => void {
 
             const washSamples = buildWashSamples(inset, inset, cellX, cellY)
             drawFocusInvertField(width, height, washSamples)
+            drawHomothetyFieldLines(inset, inset, cellX, cellY, washSamples)
             drawFocusAwareGroundShadows(
                 inset,
                 inset,
