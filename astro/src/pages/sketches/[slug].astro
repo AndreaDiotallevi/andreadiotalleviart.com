@@ -63,12 +63,18 @@ if (!sketch) {
             hideFooter={true}
             fullScreen={true}
         >
-            <a
-                href="/sketches"
-                class="fixed left-4 top-4 z-10 rounded bg-black/60 px-3 py-1 text-sm font-semibold text-white"
-            >
-                Sketches
-            </a>
+            <div class="fixed left-4 top-4 z-10 flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-2">
+                <a
+                    href="/sketches"
+                    class="rounded bg-white/70 px-3 py-1 text-sm text-neutral-800 backdrop-blur-sm"
+                >
+                    Sketches
+                </a>
+                <div
+                    data-sketch-meta
+                    class="rounded bg-white/70 px-3 py-1 text-sm text-neutral-800 backdrop-blur-sm empty:hidden"
+                />
+            </div>
             <div class="absolute inset-0" data-sketch={sketch.slug} />
         </BaseLayout>
     ) : (

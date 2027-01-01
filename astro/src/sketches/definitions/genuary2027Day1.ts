@@ -293,25 +293,13 @@ export function mount(container: HTMLElement): () => void {
             }
         }
 
-        const drawSeedLabel = () => {
-            const label = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
-            // Bottom-left so it clears the fixed "Sketches" chrome link.
-            const pad = 12
-            sketch.push()
-            sketch.textAlign(sketch.LEFT, sketch.BOTTOM)
-            sketch.textSize(
-                Math.max(11, Math.min(sketch.width, sketch.height) * 0.018),
-            )
-            sketch.noStroke()
-            const tw = sketch.textWidth(label)
-            const th = sketch.textAscent() + sketch.textDescent() + 6
-            const x = pad
-            const y = sketch.height - pad
-            sketch.fill(0, 0, 100, 0.72)
-            sketch.rect(x - 4, y - th + 2, tw + 8, th, 4)
-            sketch.fill(0, 0, 20, 0.9)
-            sketch.text(label, x, y)
-            sketch.pop()
+        const metaEl = () =>
+            document.querySelector<HTMLElement>("[data-sketch-meta]")
+
+        const updateSeedMeta = () => {
+            const el = metaEl()
+            if (!el) return
+            el.textContent = `seed ${seed}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
         }
 
         const saveSketchImage = () => {
@@ -332,6 +320,7 @@ export function mount(container: HTMLElement): () => void {
 
         const regenerate = () => {
             buildVariation()
+            updateSeedMeta()
             sketch.redraw()
         }
 
@@ -371,6 +360,7 @@ export function mount(container: HTMLElement): () => void {
             sketch.noStroke()
             sketch.noLoop()
             buildVariation()
+            updateSeedMeta()
             fit()
             observer = new ResizeObserver(() => fit())
             observer.observe(container)
@@ -409,12 +399,12 @@ export function mount(container: HTMLElement): () => void {
             for (let i = maxLayers - 1; i >= 0; i--) {
                 drawGeometricLayer(i, inset, inset, cellX, cellY, maxScale)
             }
-
-            drawSeedLabel()
         }
     }, container)
 
     return () => {
+        const el = document.querySelector<HTMLElement>("[data-sketch-meta]")
+        if (el) el.textContent = ""
         observer?.disconnect()
         instance.remove()
     }
