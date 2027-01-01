@@ -24,7 +24,7 @@ type PointStack = {
     colours: Swatch[]
 }
 
-/** Fixed yellow / red / blue palette; geometry varies per seed. */
+/** Core yellow / red / blue palette (also used for focus dominants). */
 const PALETTE: readonly Swatch[] = [
     { hue: 55, saturation: 85, brightness: 95 },
     { hue: 8, saturation: 82, brightness: 88 },
@@ -32,6 +32,10 @@ const PALETTE: readonly Swatch[] = [
     { hue: 50, saturation: 80, brightness: 92 },
     { hue: 355, saturation: 78, brightness: 86 },
 ]
+
+/** Accent hues — sampled rarely into stacks, never as focus dominants. */
+const RARE_PINK: Swatch = { hue: 330, saturation: 72, brightness: 94 }
+const RARE_GREEN: Swatch = { hue: 145, saturation: 62, brightness: 72 }
 
 const SKETCH_SLUG = "genuary2027Day1"
 const HOLD_SAVE_MS = 550
@@ -86,6 +90,10 @@ export function mount(container: HTMLElement): () => void {
          */
         const pickSwatchBiased = (dominant: Swatch): Swatch => {
             if (sketch.random() < 0.58) return dominant
+            const accentRoll = sketch.random()
+            // Pink very rarely; green rarely; else core palette.
+            if (accentRoll < 0.03) return RARE_PINK
+            if (accentRoll < 0.09) return RARE_GREEN
             return PALETTE[Math.floor(sketch.random(PALETTE.length))]
         }
 
