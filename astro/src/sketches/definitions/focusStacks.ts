@@ -91,9 +91,9 @@ export function mount(container: HTMLElement): () => void {
         const pickSwatchBiased = (dominant: Swatch): Swatch => {
             if (sketch.random() < 0.58) return dominant
             const accentRoll = sketch.random()
-            // Pink very rarely; green rarely; else core palette.
-            if (accentRoll < 0.03) return RARE_PINK
-            if (accentRoll < 0.09) return RARE_GREEN
+            // Accents more often than before, still below core Y/R/B share.
+            if (accentRoll < 0.08) return RARE_PINK
+            if (accentRoll < 0.2) return RARE_GREEN
             return PALETTE[Math.floor(sketch.random(PALETTE.length))]
         }
 
