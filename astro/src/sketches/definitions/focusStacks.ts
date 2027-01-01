@@ -45,25 +45,32 @@ export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 
     const outlinePoints = 28
+    const bgOutlinePoints = 14
     const maxOutlineWobble = 1.12
     const borderRatio = 0.035
     const alpha = 0.86
+    const bgAlpha = 0.3
 
     const instance = new p5(sketch => {
         let randomSeedValue = 0
         let noiseSeedValue = 0
         let gridCount = 12
+        let bgGridCount = 28
         let focusCount = 3
         let gridScaleStep = 0.015
         let baseDiameterRatio = 0.54
         let diameterStep = 0.005
         /** Shared geometric layer count (diameters / homothety steps). */
         let maxLayers = 5
+        let bgMaxLayers = 2
         /** Base stack depth n; each point uses n or n+1. */
         let stackBase = 3
         let diameterRatios: number[] = []
+        let bgDiameterRatios: number[] = []
         let pointStacks: PointStack[] = []
+        let bgPointStacks: PointStack[] = []
         let foci: Focus[] = []
+        let bgFoci: Focus[] = []
 
         let pressStartedAt = 0
         let holdTimer: ReturnType<typeof setTimeout> | null = null
@@ -168,13 +175,79 @@ export function mount(container: HTMLElement): () => void {
                 for (let col = 0; col < gridCount; col++) {
                     const extra = sketch.random() < 0.42 ? 1 : 0
                     const depth = Math.min(maxLayers, stackBase + extra)
-                    const dominant = nearestFocus(col, row).colour
+                    const dominant = nearestFocusIn(foci, col, row).colour
                     pointStacks.push({
                         depth,
                         colours: buildPointColours(depth, dominant),
                     })
                 }
             }
+
+            // Zoomed-out underpainting: denser grid, same foci (mapped), quieter.
+            bgGridCount = Math.min(
+                42,
+                Math.max(
+                    gridCount * 2 + 2,
+                    Math.floor(gridCount * sketch.random(2.3, 3.5)),
+                ),
+            )
+            bgFoci = mapFociToGrid(foci, gridCount, bgGridCount)
+            bgMaxLayers = sketch.random() < 0.55 ? 2 : 1
+            const bgOuter = sketch.random(0.34, 0.52)
+            const bgSpan =
+                bgMaxLayers > 1 ? sketch.random(0.04, 0.1) : 0
+            const bgBase = Math.max(0.18, bgOuter - bgSpan)
+            const bgStep =
+                bgMaxLayers > 1
+                    ? (bgOuter - bgBase) / (bgMaxLayers - 1)
+                    : 0
+            bgDiameterRatios = Array.from(
+                { length: bgMaxLayers },
+                (_, index) => bgBase + index * bgStep,
+            )
+            bgPointStacks = []
+            for (let row = 0; row < bgGridCount; row++) {
+                for (let col = 0; col < bgGridCount; col++) {
+                    const depth =
+                        bgMaxLayers === 1
+                            ? 1
+                            : sketch.random() < 0.55
+                              ? 2
+                              : 1
+                    const dominant = nearestFocusIn(bgFoci, col, row).colour
+                    bgPointStacks.push({
+                        depth,
+                        colours: buildPointColours(depth, dominant),
+                    })
+                }
+            }
+        }
+
+        const mapFociToGrid = (
+            source: Focus[],
+            fromCount: number,
+            toCount: number,
+        ): Focus[] => {
+            const denom = Math.max(1, fromCount - 1)
+            const mapped: Focus[] = []
+            const used = new Set<string>()
+            for (const focus of source) {
+                let col = Math.round((focus.col / denom) * (toCount - 1))
+                let row = Math.round((focus.row / denom) * (toCount - 1))
+                col = sketch.constrain(col, 0, toCount - 1)
+                row = sketch.constrain(row, 0, toCount - 1)
+                let key = `${col}:${row}`
+                // Nudge if two foci collapse onto the same bg cell.
+                let guard = 0
+                while (used.has(key) && guard < toCount * toCount) {
+                    col = (col + 1) % toCount
+                    key = `${col}:${row}`
+                    guard++
+                }
+                used.add(key)
+                mapped.push({ col, row, colour: focus.colour })
+            }
+            return mapped
         }
 
         const pickFoci = (count: number): Focus[] => {
@@ -211,11 +284,15 @@ export function mount(container: HTMLElement): () => void {
             return picked
         }
 
-        const nearestFocus = (col: number, row: number): Focus => {
-            let best = foci[0]
+        const nearestFocusIn = (
+            focusList: Focus[],
+            col: number,
+            row: number,
+        ): Focus => {
+            let best = focusList[0]
             let bestDist = Number.POSITIVE_INFINITY
 
-            for (const focus of foci) {
+            for (const focus of focusList) {
                 const dist =
                     (focus.col - col) * (focus.col - col) +
                     (focus.row - row) * (focus.row - row)
@@ -236,11 +313,12 @@ export function mount(container: HTMLElement): () => void {
             seedX: number,
             seedY: number,
             seedZ: number,
+            points: number = outlinePoints,
         ) => {
             const baseRadius = diameter / 2
             sketch.beginShape()
-            for (let i = 0; i <= outlinePoints; i++) {
-                const t = i / outlinePoints
+            for (let i = 0; i <= points; i++) {
+                const t = i / points
                 const angle = t * sketch.TWO_PI
                 const n = sketch.noise(
                     seedX + Math.cos(angle) * 0.55,
@@ -348,7 +426,7 @@ export function mount(container: HTMLElement): () => void {
             sketch.colorMode(sketch.RGB, 255, 255, 255, 1)
             for (let row = 0; row < gridCount; row++) {
                 for (let col = 0; col < gridCount; col++) {
-                    const focus = nearestFocus(col, row)
+                    const focus = nearestFocusIn(foci, col, row)
                     const baseX = originX + col * cellX
                     const baseY = originY + row * cellY
                     const focusX = originX + focus.col * cellX
@@ -391,29 +469,41 @@ export function mount(container: HTMLElement): () => void {
             cellX: number,
             cellY: number,
             maxScale: number,
+            count: number,
+            stacks: PointStack[],
+            ratios: number[],
+            layerCount: number,
+            focusList: Focus[],
+            fillAlpha: number,
+            satScale: number,
+            points: number,
+            seedSalt: number,
         ) => {
-            const circleNoise = sketch.noise(layerIndex * 0.41, 22.7)
+            const circleNoise = sketch.noise(
+                layerIndex * 0.41 + seedSalt,
+                22.7,
+            )
             const scale = layerScale(layerIndex) / maxScale
             const diameterRatio =
-                diameterRatios[layerIndex] *
+                ratios[layerIndex] *
                 sketch.map(circleNoise, 0, 1, 0.97, 1.03)
             const diameter = Math.min(cellX, cellY) * diameterRatio
 
-            for (let row = 0; row < gridCount; row++) {
-                for (let col = 0; col < gridCount; col++) {
-                    const stack = pointStacks[row * gridCount + col]
-                    const firstLayer = maxLayers - stack.depth
+            for (let row = 0; row < count; row++) {
+                for (let col = 0; col < count; col++) {
+                    const stack = stacks[row * count + col]
+                    const firstLayer = layerCount - stack.depth
                     if (layerIndex < firstLayer) continue
 
                     const swatch = stack.colours[layerIndex - firstLayer]
                     sketch.fill(
                         swatch.hue,
-                        swatch.saturation,
+                        swatch.saturation * satScale,
                         swatch.brightness,
-                        alpha,
+                        fillAlpha,
                     )
 
-                    const focus = nearestFocus(col, row)
+                    const focus = nearestFocusIn(focusList, col, row)
                     const baseX = originX + col * cellX
                     const baseY = originY + row * cellY
                     const focusX = originX + focus.col * cellX
@@ -428,9 +518,10 @@ export function mount(container: HTMLElement): () => void {
                         x,
                         y,
                         diameter,
-                        col * 1.7 + 10,
-                        row * 1.7 + 20,
-                        layerIndex * 3.1 + 5,
+                        col * 1.7 + 10 + seedSalt,
+                        row * 1.7 + 20 + seedSalt,
+                        layerIndex * 3.1 + 5 + seedSalt,
+                        points,
                     )
                 }
             }
@@ -442,7 +533,7 @@ export function mount(container: HTMLElement): () => void {
         const updateSeedMeta = () => {
             const el = metaEl()
             if (!el) return
-            el.textContent = `random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
+            el.textContent = `random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCount}×${gridCount}  ·  bg ${bgGridCount}×${bgGridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
         }
 
         const saveSketchImage = () => {
@@ -521,6 +612,7 @@ export function mount(container: HTMLElement): () => void {
         sketch.draw = () => {
             const { width, height } = sketch
             const divisions = Math.max(1, gridCount - 1)
+            const bgDivisions = Math.max(1, bgGridCount - 1)
             const border = Math.min(width, height) * borderRatio
             const approxCell =
                 (Math.min(width, height) - border * 2) / divisions
@@ -532,12 +624,39 @@ export function mount(container: HTMLElement): () => void {
             const baseExtentY = Math.max(1, height - inset * 2)
             const cellX = baseExtentX / divisions
             const cellY = baseExtentY / divisions
+            const bgCellX = baseExtentX / bgDivisions
+            const bgCellY = baseExtentY / bgDivisions
             const maxScale = Math.max(
                 ...diameterRatios.map((_, index) => layerScale(index)),
+            )
+            const bgMaxScale = Math.max(
+                ...bgDiameterRatios.map((_, index) => layerScale(index)),
             )
 
             const washSamples = buildWashSamples(inset, inset, cellX, cellY)
             drawFocusInvertField(width, height, washSamples)
+
+            // Underpainting: same gravity field, denser / quieter / zoomed-out.
+            for (let i = bgMaxLayers - 1; i >= 0; i--) {
+                drawGeometricLayer(
+                    i,
+                    inset,
+                    inset,
+                    bgCellX,
+                    bgCellY,
+                    bgMaxScale,
+                    bgGridCount,
+                    bgPointStacks,
+                    bgDiameterRatios,
+                    bgMaxLayers,
+                    bgFoci,
+                    bgAlpha,
+                    0.55,
+                    bgOutlinePoints,
+                    100,
+                )
+            }
+
             drawFocusAwareGroundShadows(
                 inset,
                 inset,
@@ -548,9 +667,24 @@ export function mount(container: HTMLElement): () => void {
             )
 
             // Biggest discs first, then progressively smaller on top.
-            // Each point supplies its own colour for that geometric step.
             for (let i = maxLayers - 1; i >= 0; i--) {
-                drawGeometricLayer(i, inset, inset, cellX, cellY, maxScale)
+                drawGeometricLayer(
+                    i,
+                    inset,
+                    inset,
+                    cellX,
+                    cellY,
+                    maxScale,
+                    gridCount,
+                    pointStacks,
+                    diameterRatios,
+                    maxLayers,
+                    foci,
+                    alpha,
+                    1,
+                    outlinePoints,
+                    0,
+                )
             }
         }
 
