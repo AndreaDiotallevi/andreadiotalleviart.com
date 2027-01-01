@@ -419,28 +419,7 @@ export function mount(container: HTMLElement): () => void {
                 ...diameterRatios.map((_, index) => layerScale(index)),
             )
 
-            // Soft field + light grey lattice on the unscaled grid so the
-            // underlying lattice (and focus pins) stay readable under the discs.
-            sketch.background(0, 0, 97)
-            sketch.stroke(0, 0, 72, 0.28)
-            sketch.strokeWeight(1)
-            const gridBottom = inset + (gridCount - 1) * cellY
-            const gridRight = inset + (gridCount - 1) * cellX
-            for (let col = 0; col < gridCount; col++) {
-                const x = inset + col * cellX
-                sketch.line(x, inset, x, gridBottom)
-            }
-            for (let row = 0; row < gridCount; row++) {
-                const y = inset + row * cellY
-                sketch.line(inset, y, gridRight, y)
-            }
-            sketch.noStroke()
-            sketch.fill(0, 0, 62, 0.4)
-            for (let row = 0; row < gridCount; row++) {
-                for (let col = 0; col < gridCount; col++) {
-                    sketch.circle(inset + col * cellX, inset + row * cellY, 2.2)
-                }
-            }
+            sketch.background(0, 0, 100)
 
             // Biggest discs first, then progressively smaller on top.
             // Each point supplies its own colour for that geometric step.
