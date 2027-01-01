@@ -74,6 +74,7 @@ export function mount(container: HTMLElement): () => void {
             const width = Math.max(1, Math.floor(container.clientWidth))
             const height = Math.max(1, Math.floor(container.clientHeight))
             sketch.resizeCanvas(width, height)
+            updateSeedMeta()
             sketch.redraw()
         }
 
@@ -442,7 +443,7 @@ export function mount(container: HTMLElement): () => void {
         const updateSeedMeta = () => {
             const el = metaEl()
             if (!el) return
-            el.textContent = `random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
+            el.textContent = `canvas ${sketch.width}×${sketch.height}  ·  random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCount}×${gridCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
         }
 
         const saveSketchImage = () => {
