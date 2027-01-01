@@ -6,7 +6,12 @@ type Swatch = {
     brightness: number
 }
 
-type Focus = { col: number; row: number }
+type Focus = {
+    col: number
+    row: number
+    /** Palette colour that dominates this focus's Voronoi cell. */
+    colour: Swatch
+}
 
 /** Per-point stack: own depth and colour order. */
 type PointStack = {
@@ -74,14 +79,23 @@ export function mount(container: HTMLElement): () => void {
             }
         }
 
-        const pickSwatch = (): Swatch => {
+        /**
+         * Bias toward a focus's dominant colour; other palette hues
+         * (including ones with no focus) still appear less often.
+         */
+        const pickSwatchBiased = (dominant: Swatch): Swatch => {
+            if (sketch.random() < 0.58) return dominant
             return PALETTE[Math.floor(sketch.random(PALETTE.length))]
         }
 
-        /** Independent colour sequence for one point (with replacement). */
-        const buildPointColours = (depth: number): Swatch[] => {
-            const colours = Array.from({ length: depth }, () => pickSwatch())
-            // Extra shuffle so order is not just sequential sampling order.
+        /** Per-point colour sequence, biased by nearest-focus dominant. */
+        const buildPointColours = (
+            depth: number,
+            dominant: Swatch,
+        ): Swatch[] => {
+            const colours = Array.from({ length: depth }, () =>
+                pickSwatchBiased(dominant),
+            )
             for (let i = colours.length - 1; i > 0; i--) {
                 const j = Math.floor(sketch.random(i + 1))
                 const tmp = colours[i]
@@ -119,25 +133,41 @@ export function mount(container: HTMLElement): () => void {
                 stackBase = maxLayers - 2
             }
 
+            // Each focus claims one unique palette colour as dominant;
+            // leftover hues have no home region.
+            foci = pickFoci(gridCount)
+
             pointStacks = []
             for (let row = 0; row < gridCount; row++) {
                 for (let col = 0; col < gridCount; col++) {
                     const extra = sketch.random() < 0.42 ? 1 : 0
                     const depth = Math.min(maxLayers, stackBase + extra)
+                    const dominant = nearestFocus(col, row).colour
                     pointStacks.push({
                         depth,
-                        colours: buildPointColours(depth),
+                        colours: buildPointColours(depth, dominant),
                     })
                 }
             }
-
-            foci = pickFoci(gridCount)
         }
 
         const pickFoci = (count: number): Focus[] => {
             const picked: Focus[] = []
             const used = new Set<string>()
-            const maxFoci = Math.min(focusCount, count * count)
+            const maxFoci = Math.min(
+                focusCount,
+                count * count,
+                PALETTE.length,
+            )
+
+            // Shuffle palette so which colours get a focus varies per seed.
+            const colourPool = [...PALETTE]
+            for (let i = colourPool.length - 1; i > 0; i--) {
+                const j = Math.floor(sketch.random(i + 1))
+                const tmp = colourPool[i]
+                colourPool[i] = colourPool[j]
+                colourPool[j] = tmp
+            }
 
             while (picked.length < maxFoci) {
                 const col = Math.floor(sketch.random(count))
@@ -145,7 +175,11 @@ export function mount(container: HTMLElement): () => void {
                 const key = `${col}:${row}`
                 if (used.has(key)) continue
                 used.add(key)
-                picked.push({ col, row })
+                picked.push({
+                    col,
+                    row,
+                    colour: colourPool[picked.length],
+                })
             }
 
             return picked
