@@ -120,27 +120,27 @@ export function mount(container: HTMLElement): () => void {
             gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
             focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
             gridScaleStep = sketch.random(0.008, 0.025)
-            // Diameter as a fraction of cell spacing:
-            // small & open, mid, ~1 nearly touching, >1 overlapping.
+            // Neighbour pack from the outermost disc (cell-relative).
             const packRoll = sketch.random()
-            if (packRoll < 0.16) {
-                // Overlap: discs clearly cover neighbours.
-                baseDiameterRatio = sketch.random(1.05, 1.28)
-            } else if (packRoll < 0.34) {
-                // Tight / kissing (wobble may push into light overlap).
-                baseDiameterRatio = sketch.random(0.9, 1.04)
-            } else if (packRoll < 0.55) {
-                baseDiameterRatio = sketch.random(0.62, 0.86)
-            } else if (packRoll < 0.78) {
-                baseDiameterRatio = sketch.random(0.4, 0.6)
+            let outerDiameterRatio = 0.7
+            if (packRoll < 0.18) {
+                outerDiameterRatio = sketch.random(1.05, 1.28)
+            } else if (packRoll < 0.4) {
+                outerDiameterRatio = sketch.random(0.9, 1.04)
+            } else if (packRoll < 0.7) {
+                outerDiameterRatio = sketch.random(0.62, 0.86)
             } else {
-                // Sparse tiny discs with clear gaps.
-                baseDiameterRatio = sketch.random(0.22, 0.38)
+                outerDiameterRatio = sketch.random(0.48, 0.64)
             }
-            diameterStep = sketch.random(0.003, 0.008)
 
-            // Shared geometry: 3–5 size steps. Colours / depth are per point.
-            maxLayers = Math.floor(sketch.random(3, 6))
+            // More stacked discs; first→last span makes inner ones clearly
+            // smaller in proportion to the outer ring.
+            maxLayers = Math.floor(sketch.random(4, 9))
+            const layerSpan = sketch.random(0.22, 0.55)
+            baseDiameterRatio = Math.max(0.14, outerDiameterRatio - layerSpan)
+            diameterStep =
+                (outerDiameterRatio - baseDiameterRatio) /
+                Math.max(1, maxLayers - 1)
             diameterRatios = Array.from(
                 { length: maxLayers },
                 (_, index) => baseDiameterRatio + index * diameterStep,
