@@ -1,64 +1,61 @@
 import p5 from "p5"
 
 type Layer = {
-    cols: number
+    /** Circles along one edge of the grid (6 => 6×6 points). */
+    count: number
+    /** Circle diameter as a fraction of cell size. */
     diameterRatio: number
     hue: number
     saturation: number
     brightness: number
-    alpha: number
 }
 
-/** Genuary 2027 Day 1 — recursive circle grids with shifting size and colour. */
+/** Genuary 2027 Day 1 — stacked circle grids, largest drawn first. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 
-    // Mostly warm; one cool accent at palette index 3.
-    const palette: Layer[] = [
+    // Start from the base 6×6, then each layer grows only slightly.
+    // Drawn back-to-front: biggest first, smallest on top (no transparency).
+    const layers: Layer[] = [
         {
-            cols: 6,
-            diameterRatio: 0.44,
-            hue: 28,
-            saturation: 22,
-            brightness: 94,
-            alpha: 0.92,
-        },
-        {
-            cols: 2,
-            diameterRatio: 0.435,
-            hue: 18,
-            saturation: 58,
-            brightness: 86,
-            alpha: 0.9,
-        },
-        {
-            cols: 2,
-            diameterRatio: 0.43,
-            hue: 8,
-            saturation: 64,
-            brightness: 82,
-            alpha: 0.88,
-        },
-        {
-            cols: 2,
-            diameterRatio: 0.425,
-            hue: 205,
-            saturation: 48,
-            brightness: 72,
-            alpha: 0.86,
-        },
-        {
-            cols: 2,
+            count: 6,
             diameterRatio: 0.42,
             hue: 350,
             saturation: 42,
             brightness: 78,
-            alpha: 0.84,
+        },
+        {
+            count: 6,
+            diameterRatio: 0.44,
+            hue: 205,
+            saturation: 48,
+            brightness: 72,
+        },
+        {
+            count: 6,
+            diameterRatio: 0.46,
+            hue: 8,
+            saturation: 64,
+            brightness: 82,
+        },
+        {
+            count: 6,
+            diameterRatio: 0.48,
+            hue: 18,
+            saturation: 58,
+            brightness: 86,
+        },
+        {
+            count: 6,
+            diameterRatio: 0.5,
+            hue: 28,
+            saturation: 22,
+            brightness: 94,
         },
     ]
 
-    const maxDepth = palette.length - 1
-    const minDiameter = 8
+    // Each step makes the grid extent slightly larger than the base.
+    const gridScaleStep = 0.04
 
     const instance = new p5(sketch => {
         const fit = () => {
@@ -68,47 +65,24 @@ export function mount(container: HTMLElement): () => void {
             sketch.redraw()
         }
 
-        const drawGrid = (
-            originX: number,
-            originY: number,
-            extent: number,
-            depth: number,
-        ) => {
-            const layer = palette[depth]
-            const cell = extent / layer.cols
+        const drawLayer = (layer: Layer, scale: number) => {
+            const { width, height } = sketch
+            const baseExtent = Math.min(width, height) * 0.86
+            const extent = baseExtent * scale
+            const originX = (width - extent) / 2
+            const originY = (height - extent) / 2
+            const cell = extent / (layer.count - 1 || 1)
             const diameter = cell * layer.diameterRatio
 
-            if (diameter < minDiameter) return
+            sketch.fill(layer.hue, layer.saturation, layer.brightness)
 
-            sketch.fill(
-                layer.hue,
-                layer.saturation,
-                layer.brightness,
-                layer.alpha,
-            )
-
-            for (let row = 0; row < layer.cols; row++) {
-                for (let col = 0; col < layer.cols; col++) {
-                    const n = sketch.noise(
-                        col * 0.18 + depth * 0.5,
-                        row * 0.18 + depth * 0.5,
-                        depth * 0.37,
+            for (let row = 0; row < layer.count; row++) {
+                for (let col = 0; col < layer.count; col++) {
+                    sketch.circle(
+                        originX + col * cell,
+                        originY + row * cell,
+                        diameter,
                     )
-                    const spacing = cell * sketch.map(n, 0, 1, 0.97, 1.03)
-                    const x = originX + col * spacing + spacing / 2
-                    const y = originY + row * spacing + spacing / 2
-
-                    sketch.circle(x, y, diameter)
-
-                    if (depth < maxDepth) {
-                        const childExtent = diameter * 0.9
-                        drawGrid(
-                            x - childExtent / 2,
-                            y - childExtent / 2,
-                            childExtent,
-                            depth + 1,
-                        )
-                    }
                 }
             }
         }
@@ -119,20 +93,19 @@ export function mount(container: HTMLElement): () => void {
             sketch.colorMode(sketch.HSB, 360, 100, 100, 1)
             sketch.noStroke()
             sketch.noLoop()
-            sketch.noiseSeed(2027)
             fit()
             observer = new ResizeObserver(() => fit())
             observer.observe(container)
         }
 
         sketch.draw = () => {
-            const { width, height } = sketch
-            const extent = Math.min(width, height)
-            const originX = (width - extent) / 2
-            const originY = (height - extent) / 2
-
             sketch.background(0, 0, 100)
-            drawGrid(originX, originY, extent, 0)
+
+            // Biggest grid/circles first, then progressively smaller on top.
+            for (let i = layers.length - 1; i >= 0; i--) {
+                const scale = 1 + i * gridScaleStep
+                drawLayer(layers[i], scale)
+            }
         }
     }, container)
 
