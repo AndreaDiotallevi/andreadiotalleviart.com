@@ -21,7 +21,7 @@ export function mount(container: HTMLElement): () => void {
     const layers: Layer[] = [
         {
             count: 6,
-            diameterRatio: 0.44,
+            diameterRatio: 0.54,
             hue: 55,
             saturation: 85,
             brightness: 95,
@@ -29,7 +29,7 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             count: 6,
-            diameterRatio: 0.445,
+            diameterRatio: 0.545,
             hue: 8,
             saturation: 82,
             brightness: 88,
@@ -37,7 +37,7 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             count: 6,
-            diameterRatio: 0.45,
+            diameterRatio: 0.55,
             hue: 220,
             saturation: 70,
             brightness: 78,
@@ -45,7 +45,7 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             count: 6,
-            diameterRatio: 0.455,
+            diameterRatio: 0.555,
             hue: 50,
             saturation: 80,
             brightness: 92,
@@ -53,7 +53,7 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             count: 6,
-            diameterRatio: 0.46,
+            diameterRatio: 0.56,
             hue: 355,
             saturation: 78,
             brightness: 86,
@@ -64,6 +64,8 @@ export function mount(container: HTMLElement): () => void {
     // Each step makes the grid extent only slightly larger than the base.
     const gridScaleStep = 0.015
     const outlinePoints = 28
+    const maxOutlineWobble = 1.12
+    const borderRatio = 0.035
 
     const instance = new p5(sketch => {
         const fit = () => {
@@ -92,7 +94,7 @@ export function mount(container: HTMLElement): () => void {
                     seedY + Math.sin(angle) * 0.55,
                     seedZ,
                 )
-                const wobble = sketch.map(n, 0, 1, 0.86, 1.12)
+                const wobble = sketch.map(n, 0, 1, 0.86, maxOutlineWobble)
                 const radius = baseRadius * wobble
                 sketch.curveVertex(
                     cx + Math.cos(angle) * radius,
@@ -102,24 +104,33 @@ export function mount(container: HTMLElement): () => void {
             sketch.endShape(sketch.CLOSE)
         }
 
-        const drawLayer = (layer: Layer, layerIndex: number) => {
-            const { width, height } = sketch
-            // Fixed top-left origin; 6×6 spans the full canvas.
-            const originX = 0
-            const originY = 0
+        const layerScale = (layerIndex: number) => {
             const gridNoise = sketch.noise(layerIndex * 0.37, 11.3)
-            const circleNoise = sketch.noise(layerIndex * 0.41, 22.7)
-            const gridScale =
+            return (
                 1 +
                 layerIndex *
                     gridScaleStep *
                     sketch.map(gridNoise, 0, 1, 0.85, 1.15)
+            )
+        }
+
+        const drawLayer = (
+            layer: Layer,
+            layerIndex: number,
+            originX: number,
+            originY: number,
+            baseExtentX: number,
+            baseExtentY: number,
+            maxScale: number,
+        ) => {
+            const circleNoise = sketch.noise(layerIndex * 0.41, 22.7)
+            const scale = layerScale(layerIndex) / maxScale
             const diameterRatio =
                 layer.diameterRatio *
                 sketch.map(circleNoise, 0, 1, 0.97, 1.03)
 
-            const extentX = width * gridScale
-            const extentY = height * gridScale
+            const extentX = baseExtentX * scale
+            const extentY = baseExtentY * scale
             const cellX = extentX / (layer.count - 1 || 1)
             const cellY = extentY / (layer.count - 1 || 1)
             const diameter = Math.min(cellX, cellY) * diameterRatio
@@ -158,11 +169,36 @@ export function mount(container: HTMLElement): () => void {
         }
 
         sketch.draw = () => {
+            const { width, height } = sketch
+            const divisions = layers[0].count - 1
+            const border = Math.min(width, height) * borderRatio
+            const approxCell =
+                (Math.min(width, height) - border * 2) / divisions
+            const maxDiameterRatio = Math.max(
+                ...layers.map(layer => layer.diameterRatio),
+            )
+            const radiusPad =
+                approxCell * maxDiameterRatio * 0.5 * maxOutlineWobble * 1.03
+            const inset = border + radiusPad
+            const baseExtentX = Math.max(1, width - inset * 2)
+            const baseExtentY = Math.max(1, height - inset * 2)
+            const maxScale = Math.max(
+                ...layers.map((_, index) => layerScale(index)),
+            )
+
             sketch.background(0, 0, 100)
 
             // Biggest grid/circles first, then progressively smaller on top.
             for (let i = layers.length - 1; i >= 0; i--) {
-                drawLayer(layers[i], i)
+                drawLayer(
+                    layers[i],
+                    i,
+                    inset,
+                    inset,
+                    baseExtentX,
+                    baseExtentY,
+                    maxScale,
+                )
             }
         }
     }, container)
