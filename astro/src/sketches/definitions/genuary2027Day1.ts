@@ -16,7 +16,7 @@ export function mount(container: HTMLElement): () => void {
     const layers: Layer[] = [
         {
             cols: 6,
-            diameterRatio: 0.46,
+            diameterRatio: 0.44,
             hue: 28,
             saturation: 22,
             brightness: 94,
@@ -24,7 +24,7 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             cols: 10,
-            diameterRatio: 0.44,
+            diameterRatio: 0.435,
             hue: 18,
             saturation: 58,
             brightness: 86,
@@ -40,15 +40,15 @@ export function mount(container: HTMLElement): () => void {
         },
         {
             cols: 28,
-            diameterRatio: 0.42,
-            hue: 38,
-            saturation: 55,
-            brightness: 88,
+            diameterRatio: 0.425,
+            hue: 205,
+            saturation: 48,
+            brightness: 72,
             alpha: 0.86,
         },
         {
             cols: 48,
-            diameterRatio: 0.4,
+            diameterRatio: 0.42,
             hue: 350,
             saturation: 42,
             brightness: 78,
