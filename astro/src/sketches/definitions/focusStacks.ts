@@ -324,8 +324,9 @@ export function mount(container: HTMLElement): () => void {
         }
 
         /**
-         * Dotted field lines along each point's homothety axis (toward nearest
-         * focus), stroked in that focus's dominant colour.
+         * Dotted field lines along each point's homothety axis. Colour biased
+         * like disc stacks (favor focus hue, not locked to it). Segments skip
+         * sometimes so the dashes feel broken / organic.
          */
         const drawHomothetyFieldLines = (
             originX: number,
@@ -336,11 +337,11 @@ export function mount(container: HTMLElement): () => void {
             if (!foci.length) return
 
             const cell = Math.min(cellX, cellY)
-            const spacing = Math.max(4, cell * 0.16)
-            const dotR = Math.max(1.1, cell * 0.028)
+            const weight = Math.max(1, cell * 0.016)
 
             sketch.push()
-            sketch.noStroke()
+            sketch.strokeWeight(weight)
+            sketch.strokeCap(sketch.ROUND)
 
             for (let row = 0; row < gridCount; row++) {
                 for (let col = 0; col < gridCount; col++) {
@@ -357,21 +358,85 @@ export function mount(container: HTMLElement): () => void {
                     const ux = dx / len
                     const uy = dy / len
 
-                    sketch.fill(
-                        focus.colour.hue,
-                        focus.colour.saturation,
-                        focus.colour.brightness,
-                        0.42,
+                    // Same bias as discs, but noise-stable across redraws.
+                    const biasN = sketch.noise(col * 0.73, row * 0.81, 19.2)
+                    let swatch: Swatch
+                    if (biasN < 0.58) {
+                        swatch = focus.colour
+                    } else {
+                        const accentN = sketch.noise(
+                            col * 1.17,
+                            row * 0.64,
+                            27.5,
+                        )
+                        if (accentN < 0.08) swatch = RARE_PINK
+                        else if (accentN < 0.2) swatch = RARE_GREEN
+                        else {
+                            const idx = Math.floor(
+                                sketch.noise(col * 0.91, row * 1.03, 33.1) *
+                                    PALETTE.length,
+                            ) % PALETTE.length
+                            swatch = PALETTE[idx]
+                        }
+                    }
+                    sketch.stroke(
+                        swatch.hue,
+                        swatch.saturation,
+                        swatch.brightness,
+                        0.4,
                     )
 
-                    // Clear dotted spoke: discrete dots, grid point → focus.
-                    for (let d = 0; d <= len; d += spacing) {
-                        sketch.circle(baseX + ux * d, baseY + uy * d, dotR * 2)
+                    // Irregular dotted spoke: short dashes, occasional gaps.
+                    let d = 0
+                    let stepIndex = 0
+                    while (d < len) {
+                        const dashN = sketch.noise(
+                            col * 0.37,
+                            row * 0.41,
+                            stepIndex * 0.55 + 3.2,
+                        )
+                        const gapN = sketch.noise(
+                            col * 0.29,
+                            row * 0.33,
+                            stepIndex * 0.61 + 8.7,
+                        )
+                        const dash = Math.max(
+                            2,
+                            cell * sketch.map(dashN, 0, 1, 0.06, 0.14),
+                        )
+                        const gap = Math.max(
+                            2,
+                            cell * sketch.map(gapN, 0, 1, 0.07, 0.18),
+                        )
+
+                        // Skip some dashes (and occasionally a longer break).
+                        const skipRoll = sketch.noise(
+                            col * 1.1 + 2,
+                            row * 0.9 + 4,
+                            stepIndex * 0.77 + 12,
+                        )
+                        if (skipRoll > 0.22) {
+                            const d1 = Math.min(d + dash, len)
+                            sketch.line(
+                                baseX + ux * d,
+                                baseY + uy * d,
+                                baseX + ux * d1,
+                                baseY + uy * d1,
+                            )
+                            d += dash + gap
+                        } else if (skipRoll < 0.1) {
+                            // Longer missing segment.
+                            d += dash + gap * sketch.map(skipRoll, 0, 0.1, 2.8, 1.6)
+                        } else {
+                            d += dash + gap
+                        }
+                        stepIndex++
                     }
                 }
             }
 
             sketch.pop()
+            sketch.noStroke()
         }
 
         /**
