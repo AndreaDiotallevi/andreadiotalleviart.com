@@ -528,6 +528,60 @@ export function mount(container: HTMLElement): () => void {
         */
 
         /**
+         * Soft background discs at each focus, coloured by the focus dominant
+         * and sized so disc area tracks that focus's Voronoi share of the canvas.
+         */
+        const drawFocusInfluenceDiscs = (
+            originX: number,
+            originY: number,
+            cell: number,
+            width: number,
+            height: number,
+        ) => {
+            if (!foci.length) return
+
+            const counts = new Array(foci.length).fill(0)
+            for (let row = 0; row < gridRows; row++) {
+                for (let col = 0; col < gridCols; col++) {
+                    const focus = nearestFocus(col, row)
+                    const idx = foci.indexOf(focus)
+                    if (idx >= 0) counts[idx]++
+                }
+            }
+
+            const total = Math.max(1, gridCols * gridRows)
+            const canvasArea = Math.max(1, width * height)
+
+            sketch.push()
+            sketch.noStroke()
+            for (let i = 0; i < foci.length; i++) {
+                const focus = foci[i]
+                const share = counts[i] / total
+                // π r² ∝ influence area → diameter scales with √share.
+                const discArea = share * canvasArea * 0.62
+                const diameter = 2 * Math.sqrt(discArea / Math.PI)
+                const cx = originX + focus.col * cell
+                const cy = originY + focus.row * cell
+
+                sketch.fill(
+                    focus.colour.hue,
+                    focus.colour.saturation,
+                    focus.colour.brightness,
+                    0.34,
+                )
+                drawPaintedCircle(
+                    cx,
+                    cy,
+                    diameter,
+                    focus.col * 2.3 + 41,
+                    focus.row * 2.3 + 53,
+                    17.4 + i * 2.1,
+                )
+            }
+            sketch.pop()
+        }
+
+        /**
          * One soft ground shadow per stack, cast away from the nearest focus
          * and tinted by the local invert wash (focus-aware light).
          */
@@ -743,6 +797,7 @@ export function mount(container: HTMLElement): () => void {
                 cell,
             )
             drawFocusInvertField(width, height, washSamples)
+            drawFocusInfluenceDiscs(originX, originY, cell, width, height)
             // drawHomothetyFieldLines(originX, originY, cell, cell)
             drawFocusAwareGroundShadows(
                 originX,
