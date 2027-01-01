@@ -350,23 +350,12 @@ export function mount(container: HTMLElement): () => void {
                     const baseY = originY + row * cellY
                     const focusX = originX + focus.col * cellX
                     const focusY = originY + focus.row * cellY
-                    const dx = focusX - baseX
-                    const dy = focusY - baseY
-                    const len = Math.hypot(dx, dy) || 1
-                    const ux = dx / len
-                    const uy = dy / len
 
-                    // Segment along the pull direction (circles move toward focus).
-                    const reach = Math.min(len * 0.92, cell * 1.35)
-                    const x0 = baseX
-                    const y0 = baseY
-                    const x1 = baseX + ux * reach
-                    const y1 = baseY + uy * reach
-
+                    // Full spoke along the pull direction, grid point → focus.
                     const wash = sampleWashRgb(
                         washSamples,
-                        (x0 + x1) * 0.5,
-                        (y0 + y1) * 0.5,
+                        (baseX + focusX) * 0.5,
+                        (baseY + focusY) * 0.5,
                     )
                     sketch.stroke(
                         255 - wash.r,
@@ -374,7 +363,7 @@ export function mount(container: HTMLElement): () => void {
                         255 - wash.b,
                         0.34,
                     )
-                    sketch.line(x0, y0, x1, y1)
+                    sketch.line(baseX, baseY, focusX, focusY)
                 }
             }
 
