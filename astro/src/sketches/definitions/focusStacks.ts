@@ -324,22 +324,25 @@ export function mount(container: HTMLElement): () => void {
         }
 
         /**
-         * Field lines along each point's homothety axis (toward nearest focus),
-         * stroked with the RGB invert of the local wash colour.
+         * Dotted field lines along each point's homothety axis (toward nearest
+         * focus), stroked in that focus's dominant colour.
          */
         const drawHomothetyFieldLines = (
             originX: number,
             originY: number,
             cellX: number,
             cellY: number,
-            washSamples: WashSample[],
         ) => {
-            if (!washSamples.length || !foci.length) return
+            if (!foci.length) return
 
             const cell = Math.min(cellX, cellY)
+            const dash = Math.max(2.5, cell * 0.12)
+            const gap = dash * 0.85
+            const weight = Math.max(1, cell * 0.018)
+
             sketch.push()
-            sketch.colorMode(sketch.RGB, 255, 255, 255, 1)
-            sketch.strokeWeight(Math.max(1, cell * 0.018))
+            sketch.strokeWeight(weight)
+            sketch.strokeCap(sketch.ROUND)
 
             for (let row = 0; row < gridCount; row++) {
                 for (let col = 0; col < gridCount; col++) {
@@ -350,20 +353,31 @@ export function mount(container: HTMLElement): () => void {
                     const baseY = originY + row * cellY
                     const focusX = originX + focus.col * cellX
                     const focusY = originY + focus.row * cellY
+                    const dx = focusX - baseX
+                    const dy = focusY - baseY
+                    const len = Math.hypot(dx, dy) || 1
+                    const ux = dx / len
+                    const uy = dy / len
 
-                    // Full spoke along the pull direction, grid point → focus.
-                    const wash = sampleWashRgb(
-                        washSamples,
-                        (baseX + focusX) * 0.5,
-                        (baseY + focusY) * 0.5,
-                    )
                     sketch.stroke(
-                        255 - wash.r,
-                        255 - wash.g,
-                        255 - wash.b,
-                        0.34,
+                        focus.colour.hue,
+                        focus.colour.saturation,
+                        focus.colour.brightness,
+                        0.4,
                     )
-                    sketch.line(baseX, baseY, focusX, focusY)
+
+                    // Dotted spoke: grid point → focus.
+                    let d = 0
+                    while (d < len) {
+                        const d1 = Math.min(d + dash, len)
+                        sketch.line(
+                            baseX + ux * d,
+                            baseY + uy * d,
+                            baseX + ux * d1,
+                            baseY + uy * d1,
+                        )
+                        d += dash + gap
+                    }
                 }
             }
 
@@ -587,7 +601,7 @@ export function mount(container: HTMLElement): () => void {
 
             const washSamples = buildWashSamples(inset, inset, cellX, cellY)
             drawFocusInvertField(width, height, washSamples)
-            drawHomothetyFieldLines(inset, inset, cellX, cellY, washSamples)
+            drawHomothetyFieldLines(inset, inset, cellX, cellY)
             drawFocusAwareGroundShadows(
                 inset,
                 inset,
