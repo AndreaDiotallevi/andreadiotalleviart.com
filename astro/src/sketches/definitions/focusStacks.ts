@@ -44,8 +44,6 @@ const HOLD_SAVE_MS = 550
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 
-    const outlinePoints = 28
-    const maxOutlineWobble = 1.12
     const borderRatio = 0.035
     const alpha = 0.86
 
@@ -64,6 +62,11 @@ export function mount(container: HTMLElement): () => void {
         let diameterRatios: number[] = []
         let pointStacks: PointStack[] = []
         let foci: Focus[] = []
+        /** Per-seed painted-outline irregularity. */
+        let outlinePoints = 28
+        let minOutlineWobble = 0.86
+        let maxOutlineWobble = 1.12
+        let outlineNoiseWalk = 0.55
 
         let pressStartedAt = 0
         let holdTimer: ReturnType<typeof setTimeout> | null = null
@@ -128,6 +131,23 @@ export function mount(container: HTMLElement): () => void {
             gridCount = Math.floor(4 + Math.pow(sketch.random(), 2.4) * 11)
             focusCount = Math.floor(sketch.random(2, Math.min(6, gridCount + 1)))
             gridScaleStep = sketch.random(0.008, 0.025)
+
+            // Outline irregularity: sometimes nearly round, sometimes blobby.
+            outlinePoints = Math.floor(sketch.random(18, 40))
+            outlineNoiseWalk = sketch.random(0.28, 0.95)
+            const wobbleRoll = sketch.random()
+            if (wobbleRoll < 0.25) {
+                // Calm — almost perfect discs.
+                minOutlineWobble = sketch.random(0.94, 0.98)
+                maxOutlineWobble = sketch.random(1.02, 1.08)
+            } else if (wobbleRoll < 0.7) {
+                minOutlineWobble = sketch.random(0.82, 0.9)
+                maxOutlineWobble = sketch.random(1.08, 1.18)
+            } else {
+                // Wild — clearly imperfect.
+                minOutlineWobble = sketch.random(0.68, 0.82)
+                maxOutlineWobble = sketch.random(1.18, 1.38)
+            }
             // Neighbour pack from the outermost disc (cell-relative).
             const packRoll = sketch.random()
             let outerDiameterRatio = 0.7
@@ -243,11 +263,17 @@ export function mount(container: HTMLElement): () => void {
                 const t = i / outlinePoints
                 const angle = t * sketch.TWO_PI
                 const n = sketch.noise(
-                    seedX + Math.cos(angle) * 0.55,
-                    seedY + Math.sin(angle) * 0.55,
+                    seedX + Math.cos(angle) * outlineNoiseWalk,
+                    seedY + Math.sin(angle) * outlineNoiseWalk,
                     seedZ,
                 )
-                const wobble = sketch.map(n, 0, 1, 0.86, maxOutlineWobble)
+                const wobble = sketch.map(
+                    n,
+                    0,
+                    1,
+                    minOutlineWobble,
+                    maxOutlineWobble,
+                )
                 const radius = baseRadius * wobble
                 sketch.curveVertex(
                     cx + Math.cos(angle) * radius,
