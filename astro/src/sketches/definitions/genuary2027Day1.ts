@@ -133,11 +133,11 @@ export function mount(container: HTMLElement): () => void {
                 outerDiameterRatio = sketch.random(0.48, 0.64)
             }
 
-            // More stacked discs; first→last span makes inner ones clearly
-            // smaller in proportion to the outer ring.
-            maxLayers = Math.floor(sketch.random(4, 9))
-            const layerSpan = sketch.random(0.22, 0.55)
-            baseDiameterRatio = Math.max(0.14, outerDiameterRatio - layerSpan)
+            // Stacked discs with a mild first→last size span (pulled back
+            // from the stronger contrast pass).
+            maxLayers = Math.floor(sketch.random(3, 7))
+            const layerSpan = sketch.random(0.08, 0.22)
+            baseDiameterRatio = Math.max(0.2, outerDiameterRatio - layerSpan)
             diameterStep =
                 (outerDiameterRatio - baseDiameterRatio) /
                 Math.max(1, maxLayers - 1)
