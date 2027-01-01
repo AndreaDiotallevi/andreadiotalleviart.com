@@ -135,16 +135,16 @@ export function mount(container: HTMLElement): () => void {
             latticeKey = ""
 
             // Neighbour pack from the outermost disc (cell-relative).
+            // Always leave a gap: with outline wobble (~1.12), keep ratio
+            // well under 1 so adjacent stacks never fuse into a blob.
             const packRoll = sketch.random()
-            let outerDiameterRatio = 0.7
-            if (packRoll < 0.18) {
-                outerDiameterRatio = sketch.random(1.05, 1.28)
-            } else if (packRoll < 0.4) {
-                outerDiameterRatio = sketch.random(0.9, 1.04)
-            } else if (packRoll < 0.7) {
-                outerDiameterRatio = sketch.random(0.62, 0.86)
+            let outerDiameterRatio = 0.62
+            if (packRoll < 0.28) {
+                outerDiameterRatio = sketch.random(0.68, 0.78)
+            } else if (packRoll < 0.62) {
+                outerDiameterRatio = sketch.random(0.55, 0.68)
             } else {
-                outerDiameterRatio = sketch.random(0.48, 0.64)
+                outerDiameterRatio = sketch.random(0.4, 0.55)
             }
 
             // Flow toward foci: stronger pull more often, but couple with more
