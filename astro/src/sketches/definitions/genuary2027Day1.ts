@@ -9,11 +9,12 @@ type Layer = {
     alpha: number
 }
 
-/** Genuary 2027 Day 1 — layered circle grids with shifting size and colour. */
+/** Genuary 2027 Day 1 — recursive circle grids with shifting size and colour. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
 
-    const layers: Layer[] = [
+    // Mostly warm; one cool accent at palette index 3.
+    const palette: Layer[] = [
         {
             cols: 6,
             diameterRatio: 0.44,
@@ -23,7 +24,7 @@ export function mount(container: HTMLElement): () => void {
             alpha: 0.92,
         },
         {
-            cols: 10,
+            cols: 2,
             diameterRatio: 0.435,
             hue: 18,
             saturation: 58,
@@ -31,7 +32,7 @@ export function mount(container: HTMLElement): () => void {
             alpha: 0.9,
         },
         {
-            cols: 16,
+            cols: 2,
             diameterRatio: 0.43,
             hue: 8,
             saturation: 64,
@@ -39,7 +40,7 @@ export function mount(container: HTMLElement): () => void {
             alpha: 0.88,
         },
         {
-            cols: 28,
+            cols: 2,
             diameterRatio: 0.425,
             hue: 205,
             saturation: 48,
@@ -47,7 +48,7 @@ export function mount(container: HTMLElement): () => void {
             alpha: 0.86,
         },
         {
-            cols: 48,
+            cols: 2,
             diameterRatio: 0.42,
             hue: 350,
             saturation: 42,
@@ -55,6 +56,9 @@ export function mount(container: HTMLElement): () => void {
             alpha: 0.84,
         },
     ]
+
+    const maxDepth = palette.length - 1
+    const minDiameter = 8
 
     const instance = new p5(sketch => {
         const fit = () => {
@@ -64,14 +68,17 @@ export function mount(container: HTMLElement): () => void {
             sketch.redraw()
         }
 
-        const drawGrid = (layer: Layer, layerIndex: number) => {
-            const { width, height } = sketch
-            const cell = Math.min(width, height) / layer.cols
+        const drawGrid = (
+            originX: number,
+            originY: number,
+            extent: number,
+            depth: number,
+        ) => {
+            const layer = palette[depth]
+            const cell = extent / layer.cols
             const diameter = cell * layer.diameterRatio
-            const cols = Math.ceil(width / cell)
-            const rows = Math.ceil(height / cell)
-            const offsetX = (width - cols * cell) / 2 + cell / 2
-            const offsetY = (height - rows * cell) / 2 + cell / 2
+
+            if (diameter < minDiameter) return
 
             sketch.fill(
                 layer.hue,
@@ -80,20 +87,28 @@ export function mount(container: HTMLElement): () => void {
                 layer.alpha,
             )
 
-            for (let row = 0; row < rows; row++) {
-                for (let col = 0; col < cols; col++) {
+            for (let row = 0; row < layer.cols; row++) {
+                for (let col = 0; col < layer.cols; col++) {
                     const n = sketch.noise(
-                        col * 0.18,
-                        row * 0.18,
-                        layerIndex * 0.37,
+                        col * 0.18 + depth * 0.5,
+                        row * 0.18 + depth * 0.5,
+                        depth * 0.37,
                     )
-                    const spacing = cell * sketch.map(n, 0, 1, 0.96, 1.04)
+                    const spacing = cell * sketch.map(n, 0, 1, 0.97, 1.03)
+                    const x = originX + col * spacing + spacing / 2
+                    const y = originY + row * spacing + spacing / 2
 
-                    sketch.circle(
-                        offsetX + col * spacing,
-                        offsetY + row * spacing,
-                        diameter,
-                    )
+                    sketch.circle(x, y, diameter)
+
+                    if (depth < maxDepth) {
+                        const childExtent = diameter * 0.9
+                        drawGrid(
+                            x - childExtent / 2,
+                            y - childExtent / 2,
+                            childExtent,
+                            depth + 1,
+                        )
+                    }
                 }
             }
         }
@@ -111,10 +126,13 @@ export function mount(container: HTMLElement): () => void {
         }
 
         sketch.draw = () => {
+            const { width, height } = sketch
+            const extent = Math.min(width, height)
+            const originX = (width - extent) / 2
+            const originY = (height - extent) / 2
+
             sketch.background(0, 0, 100)
-            for (let i = 0; i < layers.length; i++) {
-                drawGrid(layers[i], i)
-            }
+            drawGrid(originX, originY, extent, 0)
         }
     }, container)
 
