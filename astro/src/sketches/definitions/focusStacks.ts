@@ -326,6 +326,80 @@ export function mount(container: HTMLElement): () => void {
             sketch.endShape(sketch.CLOSE)
         }
 
+        /**
+         * Small specular-ish highlight opposite focus gravity, tinted with
+         * the inverted fill colour — suggests volume on each disc.
+         */
+        const drawVolumeHighlight = (
+            cx: number,
+            cy: number,
+            diameter: number,
+            focusX: number,
+            focusY: number,
+            fill: Swatch,
+            seedX: number,
+            seedY: number,
+            seedZ: number,
+        ) => {
+            // Gravity pulls toward the focus; light sits on the opposite side.
+            let ux = cx - focusX
+            let uy = cy - focusY
+            const len = Math.hypot(ux, uy)
+            if (len < 1e-6) {
+                // At the focus pin: default to a soft top-left glint.
+                ux = -0.55
+                uy = -0.72
+            } else {
+                ux /= len
+                uy /= len
+            }
+
+            const radius = diameter * 0.5
+            const offset =
+                radius *
+                sketch.map(
+                    sketch.noise(seedX * 0.31, seedY * 0.29, seedZ + 2.4),
+                    0,
+                    1,
+                    0.32,
+                    0.46,
+                )
+            const hx = cx + ux * offset
+            const hy = cy + uy * offset
+            const highlightDiameter =
+                diameter *
+                sketch.map(
+                    sketch.noise(seedX * 0.41, seedY * 0.37, seedZ + 5.1),
+                    0,
+                    1,
+                    0.09,
+                    0.16,
+                )
+
+            const fillColor = sketch.color(
+                fill.hue,
+                fill.saturation,
+                fill.brightness,
+            )
+            sketch.push()
+            sketch.colorMode(sketch.RGB, 255, 255, 255, 1)
+            sketch.fill(
+                255 - sketch.red(fillColor),
+                255 - sketch.green(fillColor),
+                255 - sketch.blue(fillColor),
+                0.52,
+            )
+            drawPaintedCircle(
+                hx,
+                hy,
+                highlightDiameter,
+                seedX + 3.2,
+                seedY + 4.1,
+                seedZ + 9.3,
+            )
+            sketch.pop()
+        }
+
         const layerScale = (layerIndex: number) => {
             const gridNoise = sketch.noise(layerIndex * 0.37, 11.3)
             return (
@@ -627,13 +701,20 @@ export function mount(container: HTMLElement): () => void {
                     const x = focusX + (baseX - focusX) * scale
                     const y = focusY + (baseY - focusY) * scale
 
-                    drawPaintedCircle(
+                    const seedX = col * 1.7 + 10
+                    const seedY = row * 1.7 + 20
+                    const seedZ = layerIndex * 3.1 + 5
+                    drawPaintedCircle(x, y, diameter, seedX, seedY, seedZ)
+                    drawVolumeHighlight(
                         x,
                         y,
                         diameter,
-                        col * 1.7 + 10,
-                        row * 1.7 + 20,
-                        layerIndex * 3.1 + 5,
+                        focusX,
+                        focusY,
+                        swatch,
+                        seedX,
+                        seedY,
+                        seedZ,
                     )
                 }
             }
