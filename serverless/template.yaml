@@ -84,11 +84,11 @@ Resources:
                         - "http://localhost:4321/auth/callback"
                 - !If
                     - IsStaging
-                    - "https://deploy-preview-94--andreadiotalleviart.netlify.app/auth/callback"
+                    - "https://deploy-preview-95--andreadiotalleviart.netlify.app/auth/callback"
                     - !Ref AWS::NoValue
                 - !If
                     - IsStaging
-                    - "https://cursor-private-sketches-c5e5--andreadiotalleviart.netlify.app/auth/callback"
+                    - "https://cursor-genuary-2027-01-2886--andreadiotalleviart.netlify.app/auth/callback"
                     - !Ref AWS::NoValue
             LogoutURLs:
                 - !If
@@ -100,11 +100,11 @@ Resources:
                         - "http://localhost:4321"
                 - !If
                     - IsStaging
-                    - "https://deploy-preview-94--andreadiotalleviart.netlify.app"
+                    - "https://deploy-preview-95--andreadiotalleviart.netlify.app"
                     - !Ref AWS::NoValue
                 - !If
                     - IsStaging
-                    - "https://cursor-private-sketches-c5e5--andreadiotalleviart.netlify.app"
+                    - "https://cursor-genuary-2027-01-2886--andreadiotalleviart.netlify.app"
                     - !Ref AWS::NoValue
             AccessTokenValidity: 1
             IdTokenValidity: 1

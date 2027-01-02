@@ -2,6 +2,7 @@
 export const prerender = false
 
 import BaseLayout from "@layouts/BaseLayout.astro"
+import SketchHeader from "@components/sketches/SketchHeader.astro"
 import { sketches } from "../../sketches/registry"
 import {
     ADMIN_SESSION_COOKIE_NAME,
@@ -63,13 +64,10 @@ if (!sketch) {
             hideFooter={true}
             fullScreen={true}
         >
-            <a
-                href="/sketches"
-                class="fixed left-4 top-4 z-10 rounded bg-black/60 px-3 py-1 text-sm font-semibold text-white"
-            >
-                Sketches
-            </a>
-            <div class="absolute inset-0" data-sketch={sketch.slug} />
+            <div class="flex h-full min-h-0 flex-col">
+                <SketchHeader title={sketch.title} />
+                <div class="relative min-h-0 flex-1" data-sketch={sketch.slug} />
+            </div>
         </BaseLayout>
     ) : (
         <BaseLayout
