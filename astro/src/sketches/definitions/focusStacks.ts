@@ -1,4 +1,10 @@
 import p5 from "p5"
+import {
+    readSketchUrlParams,
+    writeSketchUrlParams,
+    SKETCH_EXPORT_EVENT,
+    type SketchExportDetail,
+} from "../urlParams"
 
 type Swatch = {
     hue: number
@@ -43,6 +49,7 @@ const HOLD_SAVE_MS = 550
 /** Focus Stacks — stacked circle grids pinned at random foci. */
 export function mount(container: HTMLElement): () => void {
     let observer: ResizeObserver | null = null
+    let onExportRequest: ((event: Event) => void) | null = null
 
     const outlinePoints = 28
     const maxOutlineWobble = 1.12
@@ -70,16 +77,34 @@ export function mount(container: HTMLElement): () => void {
         let diameterRatios: number[] = []
         let pointStacks: PointStack[] = []
         let foci: Focus[] = []
+        /** When set (from URL `w`/`h`), live canvas uses this fixed size. */
+        let fixedWidth: number | null = null
+        let fixedHeight: number | null = null
+        let exporting = false
 
         let pressStartedAt = 0
         let holdTimer: ReturnType<typeof setTimeout> | null = null
         let holdSaved = false
         let ignoreNextClick = false
 
+        const syncUrlParams = () => {
+            writeSketchUrlParams({
+                rand: randomSeedValue,
+                noise: noiseSeedValue,
+                w: fixedWidth,
+                h: fixedHeight,
+            })
+        }
+
         const fit = () => {
-            const width = Math.max(1, Math.floor(container.clientWidth))
-            const height = Math.max(1, Math.floor(container.clientHeight))
-            sketch.resizeCanvas(width, height)
+            if (exporting) return
+            if (fixedWidth != null && fixedHeight != null) {
+                sketch.resizeCanvas(fixedWidth, fixedHeight)
+            } else {
+                const width = Math.max(1, Math.floor(container.clientWidth))
+                const height = Math.max(1, Math.floor(container.clientHeight))
+                sketch.resizeCanvas(width, height)
+            }
             sketch.redraw()
             updateSeedMeta()
         }
@@ -132,13 +157,9 @@ export function mount(container: HTMLElement): () => void {
             sketch.noiseSeed(noiseSeedValue)
         }
 
-        const buildVariation = () => {
-            // Fresh seeds each generation; sometimes shared, often independent.
-            randomSeedValue = Math.floor(Math.random() * 1_000_000_000)
-            noiseSeedValue =
-                Math.random() < 0.35
-                    ? randomSeedValue
-                    : Math.floor(Math.random() * 1_000_000_000)
+        const applySeededVariation = (rand: number, noise: number) => {
+            randomSeedValue = rand
+            noiseSeedValue = noise
             sketch.randomSeed(randomSeedValue)
             sketch.noiseSeed(noiseSeedValue)
 
@@ -205,6 +226,33 @@ export function mount(container: HTMLElement): () => void {
             }
 
             rebuildLatticeContent()
+        }
+
+        const buildVariation = (options?: { reseed?: boolean }) => {
+            const params = readSketchUrlParams()
+            if (params.w != null && params.h != null) {
+                fixedWidth = params.w
+                fixedHeight = params.h
+            }
+
+            const canReuseUrlSeeds =
+                !options?.reseed &&
+                params.rand != null &&
+                params.noise != null
+
+            if (canReuseUrlSeeds) {
+                applySeededVariation(params.rand!, params.noise!)
+            } else {
+                // Fresh seeds; sometimes shared, often independent.
+                const rand = Math.floor(Math.random() * 1_000_000_000)
+                const noise =
+                    Math.random() < 0.35
+                        ? rand
+                        : Math.floor(Math.random() * 1_000_000_000)
+                applySeededVariation(rand, noise)
+            }
+
+            syncUrlParams()
         }
 
         const pickFoci = (cols: number, rows: number): Focus[] => {
@@ -647,6 +695,19 @@ export function mount(container: HTMLElement): () => void {
             const el = metaEl()
             if (!el) return
             el.textContent = `canvas ${sketch.width}×${sketch.height}  ·  random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCols}×${gridRows}  ·  short ${shortCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
+
+            const widthInput = document.querySelector<HTMLInputElement>(
+                "[data-sketch-export-width]",
+            )
+            const heightInput = document.querySelector<HTMLInputElement>(
+                "[data-sketch-export-height]",
+            )
+            if (widthInput && !widthInput.matches(":focus")) {
+                widthInput.value = String(sketch.width)
+            }
+            if (heightInput && !heightInput.matches(":focus")) {
+                heightInput.value = String(sketch.height)
+            }
         }
 
         const saveSketchImage = () => {
@@ -667,10 +728,37 @@ export function mount(container: HTMLElement): () => void {
             sketch.saveCanvas(filename, "png")
         }
 
+        const exportAtSize = (width: number, height: number) => {
+            const w = Math.max(1, Math.floor(width))
+            const h = Math.max(1, Math.floor(height))
+            const canvas = sketch.canvas as HTMLCanvasElement
+            const prevVisibility = canvas.style.visibility
+            const prevDensity = sketch.pixelDensity()
+            exporting = true
+            canvas.style.visibility = "hidden"
+            try {
+                // 1:1 pixels for predictable export files.
+                sketch.pixelDensity(1)
+                sketch.resizeCanvas(w, h)
+                sketch.redraw()
+                saveSketchImage()
+            } finally {
+                sketch.pixelDensity(prevDensity)
+                exporting = false
+                canvas.style.visibility = prevVisibility
+                fit()
+            }
+        }
+
+        onExportRequest = (event: Event) => {
+            const detail = (event as CustomEvent<SketchExportDetail>).detail
+            if (!detail?.width || !detail?.height) return
+            exportAtSize(detail.width, detail.height)
+        }
+
         const regenerate = () => {
-            buildVariation()
-            sketch.redraw()
-            updateSeedMeta()
+            buildVariation({ reseed: true })
+            fit()
         }
 
         const onPressStart = () => {
@@ -708,10 +796,13 @@ export function mount(container: HTMLElement): () => void {
             sketch.colorMode(sketch.HSB, 360, 100, 100, 1)
             sketch.noStroke()
             sketch.noLoop()
-            buildVariation()
+            buildVariation({ reseed: false })
             fit()
             observer = new ResizeObserver(() => fit())
             observer.observe(container)
+            if (onExportRequest) {
+                window.addEventListener(SKETCH_EXPORT_EVENT, onExportRequest)
+            }
 
             const canvas = sketch.canvas as HTMLCanvasElement
             canvas.style.touchAction = "none"
@@ -808,6 +899,9 @@ export function mount(container: HTMLElement): () => void {
         const el = document.querySelector<HTMLElement>("[data-sketch-meta]")
         if (el) el.textContent = ""
         observer?.disconnect()
+        if (onExportRequest) {
+            window.removeEventListener(SKETCH_EXPORT_EVENT, onExportRequest)
+        }
         instance.remove()
     }
 }
