@@ -399,8 +399,7 @@ export function mount(container: HTMLElement): () => void {
             cellX: number,
             cellY: number,
         ): WashSample[] => {
-            // Stronger invert tint (was 0.3) so focus territories read clearer.
-            const soft = 0.58
+            const soft = 0.3
             return foci.map(focus => {
                 const c = sketch.color(
                     focus.colour.hue,
@@ -429,12 +428,10 @@ export function mount(container: HTMLElement): () => void {
             let wg = 0
             let wb = 0
             let wSum = 0
-            // Slightly sharper IDW falloff so neighbouring washes mix less.
-            const softness = 48 * 48
             for (const sample of samples) {
                 const dx = x - sample.x
                 const dy = y - sample.y
-                const w = 1 / Math.pow(dx * dx + dy * dy + softness, 1.45)
+                const w = 1 / (dx * dx + dy * dy + 1)
                 wr += sample.r * w
                 wg += sample.g * w
                 wb += sample.b * w
