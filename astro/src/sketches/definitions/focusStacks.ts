@@ -52,7 +52,10 @@ export function mount(container: HTMLElement): () => void {
     const instance = new p5(sketch => {
         let randomSeedValue = 0
         let noiseSeedValue = 0
-        /** Point count along the shorter canvas axis (square cell size). */
+        /**
+         * Point count on the shorter grid axis. Cols/rows are chosen from the
+         * seeds only; canvas size only scales/letterboxes the same lattice.
+         */
         let shortCount = 12
         let gridCols = 12
         let gridRows = 12
@@ -67,7 +70,6 @@ export function mount(container: HTMLElement): () => void {
         let diameterRatios: number[] = []
         let pointStacks: PointStack[] = []
         let foci: Focus[] = []
-        let latticeKey = ""
 
         let pressStartedAt = 0
         let holdTimer: ReturnType<typeof setTimeout> | null = null
@@ -119,6 +121,17 @@ export function mount(container: HTMLElement): () => void {
             return colours
         }
 
+        const rebuildLatticeContent = () => {
+            // Deterministic lattice RNG from the run seed (independent of
+            // how many randoms buildVariation already consumed).
+            sketch.randomSeed(randomSeedValue ^ 0x9e3779b9)
+            sketch.noiseSeed(noiseSeedValue)
+            foci = pickFoci(gridCols, gridRows)
+            rebuildPointStacks()
+            sketch.randomSeed(randomSeedValue)
+            sketch.noiseSeed(noiseSeedValue)
+        }
+
         const buildVariation = () => {
             // Fresh seeds each generation; sometimes shared, often independent.
             randomSeedValue = Math.floor(Math.random() * 1_000_000_000)
@@ -129,10 +142,21 @@ export function mount(container: HTMLElement): () => void {
             sketch.randomSeed(randomSeedValue)
             sketch.noiseSeed(noiseSeedValue)
 
-            // Density along the shorter side: 4–11, mostly low — leave air.
+            // Grid topology from seeds only (not canvas size).
+            // Short axis 4–11; long axis may add 0–5 extra points.
             shortCount = Math.floor(4 + Math.pow(sketch.random(), 2.5) * 8)
-            focusCount = Math.floor(sketch.random(2, Math.min(5, shortCount + 1)))
-            latticeKey = ""
+            const longCount =
+                shortCount + Math.floor(Math.pow(sketch.random(), 2.2) * 6)
+            if (sketch.random() < 0.5) {
+                gridCols = longCount
+                gridRows = shortCount
+            } else {
+                gridCols = shortCount
+                gridRows = longCount
+            }
+            focusCount = Math.floor(
+                sketch.random(2, Math.min(5, shortCount + 1)),
+            )
 
             // Neighbour pack from the outermost disc (cell-relative).
             // Always leave a clear gap so stacks read individually.
@@ -180,8 +204,7 @@ export function mount(container: HTMLElement): () => void {
                 stackBase = maxLayers - 2
             }
 
-            // Lattice (cols/rows/foci/stacks) is built in syncLattice() from
-            // the current canvas size so cells stay square.
+            rebuildLatticeContent()
         }
 
         const pickFoci = (cols: number, rows: number): Focus[] => {
@@ -234,49 +257,27 @@ export function mount(container: HTMLElement): () => void {
         }
 
         /**
-         * Square cells sized from the shorter side (`shortCount` points).
-         * Longer axis gets more points so the lattice is not aspect-stretched.
+         * Fit the seed-fixed square-cell lattice into the canvas.
+         * Does not change cols/rows/foci/stacks — only scale and centering.
          */
-        const syncLattice = (width: number, height: number) => {
+        const layoutLattice = (width: number, height: number) => {
             const maxDiameterRatio =
                 diameterRatios.length > 0
                     ? Math.max(...diameterRatios)
                     : baseDiameterRatio
             const border = Math.min(width, height) * borderRatio
-            const approxCell =
-                (Math.min(width, height) - border * 2) /
-                Math.max(1, shortCount - 1)
-            const radiusPad =
-                approxCell * maxDiameterRatio * 0.5 * maxOutlineWobble * 1.03
-            const inset = border + radiusPad
+            const spanCols = Math.max(1, gridCols - 1)
+            const spanRows = Math.max(1, gridRows - 1)
+            // Reserve outline radius so discs stay inside the padded area.
+            const radiusFactor = maxDiameterRatio * maxOutlineWobble * 1.03
+            const cellW =
+                Math.max(1, width - border * 2) / (spanCols + radiusFactor)
+            const cellH =
+                Math.max(1, height - border * 2) / (spanRows + radiusFactor)
+            const cell = Math.min(cellW, cellH)
+            const inset = border + cell * maxDiameterRatio * 0.5 * maxOutlineWobble * 1.03
             const extentX = Math.max(1, width - inset * 2)
             const extentY = Math.max(1, height - inset * 2)
-            const cell = Math.min(extentX, extentY) / Math.max(1, shortCount - 1)
-            const cols = Math.max(
-                2,
-                Math.floor(extentX / cell + 1e-6) + 1,
-            )
-            const rows = Math.max(
-                2,
-                Math.floor(extentY / cell + 1e-6) + 1,
-            )
-            const key = `${cols}x${rows}:${shortCount}:${randomSeedValue}`
-            if (key === latticeKey && pointStacks.length === cols * rows) {
-                return { cell, inset, extentX, extentY }
-            }
-
-            gridCols = cols
-            gridRows = rows
-            latticeKey = key
-            // Deterministic lattice RNG from the run seed (independent of
-            // how many randoms buildVariation already consumed).
-            sketch.randomSeed(randomSeedValue ^ 0x9e3779b9)
-            sketch.noiseSeed(noiseSeedValue)
-            foci = pickFoci(gridCols, gridRows)
-            rebuildPointStacks()
-            sketch.randomSeed(randomSeedValue)
-            sketch.noiseSeed(noiseSeedValue)
-
             return { cell, inset, extentX, extentY }
         }
 
@@ -723,7 +724,7 @@ export function mount(container: HTMLElement): () => void {
 
         sketch.draw = () => {
             const { width, height } = sketch
-            const { cell, inset, extentX, extentY } = syncLattice(
+            const { cell, inset, extentX, extentY } = layoutLattice(
                 width,
                 height,
             )
