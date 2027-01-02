@@ -695,19 +695,6 @@ export function mount(container: HTMLElement): () => void {
             const el = metaEl()
             if (!el) return
             el.textContent = `canvas ${sketch.width}×${sketch.height}  ·  random seed ${randomSeedValue}  ·  noise seed ${noiseSeedValue}  ·  ${gridCols}×${gridRows}  ·  short ${shortCount}  ·  foci ${foci.length}  ·  layers ${stackBase}/${stackBase + 1} of ${maxLayers}  ·  scale ${gridScaleStep.toFixed(3)}  ·  dia ${baseDiameterRatio.toFixed(3)}`
-
-            const widthInput = document.querySelector<HTMLInputElement>(
-                "[data-sketch-export-width]",
-            )
-            const heightInput = document.querySelector<HTMLInputElement>(
-                "[data-sketch-export-height]",
-            )
-            if (widthInput && !widthInput.matches(":focus")) {
-                widthInput.value = String(sketch.width)
-            }
-            if (heightInput && !heightInput.matches(":focus")) {
-                heightInput.value = String(sketch.height)
-            }
         }
 
         const saveSketchImage = () => {
